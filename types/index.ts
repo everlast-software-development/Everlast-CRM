@@ -495,6 +495,56 @@ export interface Campaign {
   // The automation answering this campaign's template buttons.
   flowId?: number | null;
   flow?: { id: number; name: string; isActive: boolean } | null;
+  // Where the audience came from; `resend` when it was made with Resend.
+  audienceSnapshot?: { source?: string; lists?: { id: number; name: string }[]; resend?: CampaignResendInfo; savedListId?: number } | null;
+  /** Resends made from this campaign (detail page only). */
+  resends?: { id: number; name: string; status: CampaignStatus; totalRecipients: number; sentCount: number; createdAt: string }[];
+}
+
+export interface CampaignResendInfo {
+  fromCampaignId: number;
+  fromCampaignName: string;
+  groups: CampaignResendGroup[];
+  listIds: number[];
+  skipRecentDays: number;
+  at: string;
+}
+
+/** Who a resend can go to, by what happened to them in the original campaign. */
+export type CampaignResendGroup =
+  | "replied" | "read" | "delivered" | "sent"
+  | "marketing_limit" | "failed_other" | "not_confirmed" | "skipped_limit" | "not_sent";
+
+export interface CampaignResendOptions {
+  campaign: { id: number; name: string; status: CampaignStatus; completedAt: string | null; templateId: number; flowId: number | null };
+  total: number;
+  /** Includes the two groups that can never be resent to: unreachable, opted_out. */
+  counts: Record<CampaignResendGroup | "unreachable" | "opted_out", number>;
+  hoursSinceSent: number | null;
+  marketingLimitWaitHours: number;
+  frequencyCapDays: number;
+  suggestedName: string;
+}
+
+export interface CampaignResendRequest {
+  groups: CampaignResendGroup[];
+  listIds?: number[];
+  skipRecentDays?: number;
+  allowNotConfirmed?: boolean;
+  templateId?: number;
+  name?: string;
+  saveAsList?: { name: string } | null;
+  dryRun?: boolean;
+}
+
+export interface CampaignResendSummary {
+  total: number;
+  fromCampaign: number;
+  fromLists: number;
+  leftOut: { optedOut: number; recentlyMessaged: number };
+  flags: { kind: "same_people_soon" | "recently_messaged" | "frequency_cap" | "marketing_limit_too_soon" | "not_confirmed"; count: number; message: string }[];
+  campaign?: { id: number; name: string };
+  savedList?: { id: number; name: string } | null;
 }
 
 export interface CampaignRecipient {
@@ -1564,7 +1614,7 @@ export interface MarketingAudience {
 export interface MarketingAudienceRow {
   key: string;
   /** MANUAL = picked contacts, and every campaign created before lists were recorded. */
-  kind: "SEGMENT" | "LIST" | "MANUAL";
+  kind: "SEGMENT" | "LIST" | "MANUAL" | "RESEND";
   /** "Segment: ...", "List: ...", "Lists: ... + ..." or "Picked contacts". */
   label: string;
   segmentId: number | null;

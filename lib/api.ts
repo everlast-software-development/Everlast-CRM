@@ -752,6 +752,19 @@ export function apiGetCampaign(id: number) {
   return apiFetch<import("@/types").CampaignResponse>(`/api/campaigns/${id}`);
 }
 
+/** How many people of a finished campaign fall in each resend group. */
+export function apiGetCampaignResendOptions(id: number) {
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignResendOptions }>(`/api/campaigns/${id}/resend-options`);
+}
+
+/** Preview (dryRun) or create a resend: a new DRAFT campaign from a finished one's results. */
+export function apiResendCampaign(id: number, body: import("@/types").CampaignResendRequest) {
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignResendSummary }>(`/api/campaigns/${id}/resend`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 /** A campaign's Replies worklist: who answered, and whether anyone has got back to them. */
 export function apiGetCampaignReplies(id: number, page = 1, limit = 50) {
   return apiFetch<{

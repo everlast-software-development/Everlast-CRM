@@ -11,7 +11,9 @@ import {
   SkipForward,
   Hourglass,
   Pencil,
+  Repeat2,
 } from "lucide-react";
+import { CampaignResendDialog } from "@/components/CampaignResendDialog";
 import type { Campaign, CampaignRecipient } from "@/types";
 import { apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
 import Link from "next/link";
@@ -133,6 +135,7 @@ export default function CampaignDetailPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [resendOpen, setResendOpen] = useState(false);
   const { can, me } = useCurrentUser();
   const canSend = can("campaign:send");
 
@@ -251,6 +254,27 @@ export default function CampaignDetailPage() {
               {campaign.completedAt && ` · Completed ${formatDateTime(campaign.completedAt)}`}
               {!!campaign.skippedCount && ` · ${campaign.skippedCount} skipped (opted out or over the per-patient limit)`}
             </p>
+            {campaign.audienceSnapshot?.resend && (
+              <p className="text-[12px] text-gray-400 mt-0.5 flex items-center gap-1">
+                <Repeat2 className="w-3.5 h-3.5" />
+                Resend of{" "}
+                <Link href={`/campaigns/${campaign.audienceSnapshot.resend.fromCampaignId}`} className="text-brand-fg font-medium hover:underline">
+                  {campaign.audienceSnapshot.resend.fromCampaignName}
+                </Link>
+              </p>
+            )}
+            {!!campaign.resends?.length && (
+              <p className="text-[12px] text-gray-400 mt-0.5">
+                Resent as:{" "}
+                {campaign.resends.map((r, i) => (
+                  <span key={r.id}>
+                    {i > 0 && " · "}
+                    <Link href={`/campaigns/${r.id}`} className="text-brand-fg font-medium hover:underline">{r.name}</Link>
+                    <span> ({r.status === "COMPLETED" ? `${r.sentCount} sent` : r.status.toLowerCase().replace("_", " ")})</span>
+                  </span>
+                ))}
+              </p>
+            )}
             {/* Approval trail */}
             {(campaign.submittedAt || approved) && (
               <p className="text-[12px] text-gray-400 mt-0.5">
@@ -264,7 +288,19 @@ export default function CampaignDetailPage() {
               </p>
             )}
           </div>
+          {/* Resend: marketing and admins, once the campaign is finished. */}
+          {can("campaign:write") && (campaign.status === "COMPLETED" || campaign.status === "CANCELLED") && (
+            <button
+              type="button"
+              onClick={() => setResendOpen(true)}
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors shrink-0 cursor-pointer"
+            >
+              <Repeat2 className="w-4 h-4" />
+              Resend…
+            </button>
+          )}
         </div>
+        {resendOpen && <CampaignResendDialog campaign={campaign} onClose={() => setResendOpen(false)} />}
 
         {/* Awaiting approval */}
         {pending && (
