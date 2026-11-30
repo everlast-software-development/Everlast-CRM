@@ -142,6 +142,11 @@ function SubmitConfirmModal({
   // Which part of the template the error is about, when the server knows.
   const [errorField, setErrorField] = useState<string | null>(null);
   const [rejected, setRejected] = useState(false);
+  // Numbered blanks ({{1}}, {{2}}…): filled by an automation, so Meta needs an
+  // example of each typed here (named blanks get theirs automatically).
+  const numbered = [...new Set([...(template.body || "").matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1])))].sort((a, b) => a - b);
+  const [samples, setSamples] = useState<string[]>(() => numbered.map(() => ""));
+  const missingSample = numbered.length > 0 && samples.some((s) => !s.trim());
 
   async function handleConfirm() {
     setLoading(true);
@@ -149,7 +154,7 @@ function SubmitConfirmModal({
     setErrorField(null);
     setRejected(false);
     try {
-      await apiSubmitTemplate(template.id);
+      await apiSubmitTemplate(template.id, numbered.length ? samples.map((s) => s.trim()) : undefined);
       onConfirm();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to reach Meta. Please try again.");
@@ -179,6 +184,26 @@ function SubmitConfirmModal({
           Meta reviews typically take 24–48 hours. You won&apos;t be able to
           edit while it&apos;s under review.
         </p>
+        {numbered.length > 0 && (
+          <div className="mb-5 text-left">
+            <p className="text-[12.5px] font-semibold text-gray-700">Examples for Meta</p>
+            <p className="text-[12px] text-gray-400 mb-2">One for each blank, e.g. a name, a treatment, a date. Only Meta&apos;s reviewer sees them.</p>
+            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+              {numbered.map((num, i) => (
+                <label key={num} className="flex items-center gap-2">
+                  <span className="w-10 shrink-0 text-[12px] font-mono text-gray-500">{`{{${num}}}`}</span>
+                  <input
+                    value={samples[i] ?? ""}
+                    onChange={(e) => setSamples((prev) => prev.map((s, j) => (j === i ? e.target.value : s)))}
+                    dir="auto"
+                    aria-label={`Example for {{${num}}}`}
+                    className="flex-1 min-w-0 text-[13px] border border-gray-200 rounded-lg px-2.5 py-1.5 outline-none focus:border-blue-400"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         {error && (
           <div className="bg-red-50 border border-red-100 rounded-xl p-3 mb-4 text-left">
             <p className="text-[12px] font-semibold text-red-700">
@@ -209,7 +234,7 @@ function SubmitConfirmModal({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={loading}
+            disabled={loading || missingSample}
             className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-[14px] font-semibold text-white cursor-pointer transition-colors"
           >
             {loading ? "Submitting…" : "Submit"}

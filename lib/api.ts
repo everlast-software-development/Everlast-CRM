@@ -699,9 +699,11 @@ export function apiDeleteTemplate(id: number) {
   return apiFetch<{ success: boolean }>(`/api/templates/${id}`, { method: "DELETE" });
 }
 
-export function apiSubmitTemplate(id: number) {
+/** `samples`: Meta's example for each numbered blank ({{1}}, {{2}}…), in order. */
+export function apiSubmitTemplate(id: number, samples?: string[]) {
   return apiFetch<import("@/types").TemplateResponse>(`/api/templates/${id}/submit`, {
     method: "POST",
+    ...(samples?.length ? { body: JSON.stringify({ samples }) } : {}),
   });
 }
 
