@@ -12,10 +12,13 @@ import {
   Hourglass,
   Pencil,
   Repeat2,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { CampaignResendDialog } from "@/components/CampaignResendDialog";
+import { downloadCampaignXlsx } from "@/components/campaignExportXlsx";
 import type { Campaign, CampaignRecipient } from "@/types";
-import { apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
+import { apiExportCampaign, apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
 import Link from "next/link";
 import { FlowPicker } from "@/components/flows/FlowPicker";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
@@ -136,7 +139,21 @@ export default function CampaignDetailPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [resendOpen, setResendOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const toast = useToast();
   const { can, me } = useCurrentUser();
+
+  const exportXlsx = async () => {
+    setExporting(true);
+    try {
+      const res = await apiExportCampaign(Number(id));
+      await downloadCampaignXlsx(res.data);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't export the campaign");
+    } finally {
+      setExporting(false);
+    }
+  };
   const canSend = can("campaign:send");
 
   const load = useCallback(() => {
@@ -288,6 +305,18 @@ export default function CampaignDetailPage() {
               </p>
             )}
           </div>
+          {/* Everything about this campaign as an Excel file (anyone who can see it). */}
+          {campaign.status !== "DRAFT" && (
+            <button
+              type="button"
+              onClick={exportXlsx}
+              disabled={exporting}
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+            >
+              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              Export
+            </button>
+          )}
           {/* Resend: marketing and admins, once the campaign is finished. */}
           {can("campaign:write") && (campaign.status === "COMPLETED" || campaign.status === "CANCELLED") && (
             <button
