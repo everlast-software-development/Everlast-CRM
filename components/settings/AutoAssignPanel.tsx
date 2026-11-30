@@ -13,6 +13,9 @@ import { LoadError, SectionCard, Toggle, errorMessage } from "@/components/setti
 export function AutoAssignPanel() {
   const toast = useToast();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  // Minutes an agent has to answer an automatically given chat (0 = no limit).
+  const [minutes, setMinutes] = useState(15);
+  const [savedMinutes, setSavedMinutes] = useState(15);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -20,6 +23,9 @@ export function AutoAssignPanel() {
     return apiGetSettings()
       .then((res) => {
         setEnabled(res.data.autoAssign?.enabled !== false);
+        const m = res.data.autoAssign?.replyWithinMinutes ?? 15;
+        setMinutes(m);
+        setSavedMinutes(m);
         setLoadError(null);
       })
       .catch((err) => setLoadError(errorMessage(err, "Couldn't load the setting.")));
@@ -39,6 +45,23 @@ export function AutoAssignPanel() {
       toast.success(next ? "New chats are given out automatically" : "The first person to reply takes a chat");
     } catch (err) {
       setEnabled(before);
+      toast.error(errorMessage(err, "Couldn't save the setting."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveMinutes() {
+    if (minutes === savedMinutes) return;
+    setSaving(true);
+    try {
+      const res = await apiSaveAutoAssign({ enabled: enabled !== false, replyWithinMinutes: minutes });
+      const m = res.data.replyWithinMinutes ?? minutes;
+      setMinutes(m);
+      setSavedMinutes(m);
+      toast.success(m > 0 ? `Unanswered chats go to the next agent after ${m} minutes` : "Automatically given chats stay with the agent");
+    } catch (err) {
+      setMinutes(savedMinutes);
       toast.error(errorMessage(err, "Couldn't save the setting."));
     } finally {
       setSaving(false);
@@ -65,6 +88,32 @@ export function AutoAssignPanel() {
               </p>
             </div>
             <Toggle checked={enabled} onChange={change} disabled={saving} label="Give new chats out automatically" />
+          </div>
+
+          <div className={`flex items-start justify-between gap-4 ${enabled ? "" : "opacity-60"}`}>
+            <div>
+              <p className="text-[13px] font-semibold text-gray-700">Time to answer</p>
+              <p className="text-[12px] text-gray-400 mt-0.5">
+                {minutes > 0
+                  ? `If the patient is still waiting ${minutes} minutes after a chat was given out, it goes back to Unassigned and on to the next online agent. Chats taken or given by hand stay.`
+                  : "0: a chat given out stays with that agent, answered or not."}
+              </p>
+            </div>
+            <label className="flex items-center gap-2 shrink-0 text-[13px] text-gray-600">
+              <input
+                type="number"
+                min={0}
+                max={240}
+                value={minutes}
+                disabled={saving || !enabled}
+                onChange={(e) => setMinutes(Math.max(0, Math.min(240, Math.round(Number(e.target.value) || 0))))}
+                onBlur={saveMinutes}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                aria-label="Minutes to answer"
+                className="w-16 border border-gray-200 rounded-lg px-2 py-1.5 text-[13px]"
+              />
+              min
+            </label>
           </div>
 
           <div className={`flex items-start gap-3 bg-brand-100 rounded-xl px-4 py-3 ${enabled ? "" : "opacity-60"}`}>

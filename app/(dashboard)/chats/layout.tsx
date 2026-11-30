@@ -115,8 +115,12 @@ const VIEWS: { value: ConversationView; label: string; count?: keyof Conversatio
   { value: "all", label: "All" },
   { value: "mine", label: "Mine", count: "mine" },
   { value: "unassigned", label: "Unassigned", count: "unassigned" },
+  // Patients still waiting for a person, longest wait first.
+  { value: "waiting", label: "Waiting", count: "waiting" },
   { value: "campaign_replies", label: "Campaign replies", count: "campaign_replies" },
   { value: "follow_ups", label: "Follow-ups", count: "follow_ups_due" },
+  // Closed chats; a patient writing again reopens one.
+  { value: "resolved", label: "Resolved" },
 ];
 
 const STATUS_CHIP: Record<string, string> = {
@@ -382,7 +386,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
           <div role="tablist" aria-label="Inbox view" className="flex gap-4 px-4 mb-3 border-b border-gray-100 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-brand/50">
             {VIEWS.filter((v) => !(v.value === "mine" && me?.role === "ADMIN")).map((v) => {
               const active = view === v.value;
-              const n = v.count && counts ? counts[v.count] : 0;
+              const n = (v.count && counts ? counts[v.count] : 0) ?? 0;
               return (
                 <button
                   key={v.value}
@@ -399,7 +403,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
                     <span
                       title={v.value === "follow_ups" ? `${n} follow-up${n === 1 ? "" : "s"} due now` : undefined}
                       className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-semibold flex items-center justify-center ${
-                        v.value === "follow_ups" ? "bg-red-500 text-white" : v.value === "unassigned" ? "bg-amber-100 text-amber-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
+                        v.value === "follow_ups" ? "bg-red-500 text-white" : v.value === "unassigned" || v.value === "waiting" ? "bg-amber-100 text-amber-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
                       }`}
                     >
                       {n > 99 ? "99+" : n}
@@ -454,7 +458,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
               ))
             ) : searched.length === 0 ? (
               <div className="flex items-center justify-center h-32 text-[13px] text-gray-400">
-                {view === "mine" ? "Nothing assigned to you" : view === "unassigned" ? "Every open chat has an owner" : view === "campaign_replies" ? "No open campaign replies" : view === "follow_ups" ? "No follow-ups — set one from the Follow up chip in a chat" : "No conversations found"}
+                {view === "mine" ? "Nothing assigned to you" : view === "unassigned" ? "Every open chat has an owner" : view === "campaign_replies" ? "No open campaign replies" : view === "follow_ups" ? "No follow-ups — set one from the Follow up chip in a chat" : view === "waiting" ? "Nobody is waiting for a reply" : view === "resolved" ? "No resolved chats" : "No conversations found"}
               </div>
             ) : (
               searched.map((c, i) => {

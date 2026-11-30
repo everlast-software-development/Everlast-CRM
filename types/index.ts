@@ -756,11 +756,13 @@ export interface ConfiguredNumbersResponse {
 // ── Inbox workflow ────────────────────────────────────────────────────────────
 
 /** The inbox's server-side work queues. See getAllConversations on the API. */
-export type ConversationView = "all" | "mine" | "unassigned" | "campaign_replies" | "follow_ups";
+export type ConversationView = "all" | "mine" | "unassigned" | "waiting" | "campaign_replies" | "follow_ups" | "resolved";
 
 export interface ConversationCounts {
   mine: number;
   unassigned: number;
+  /** Patients waiting for a person (no reply from the team yet). */
+  waiting?: number;
   campaign_replies: number;
   /** My follow-ups: chats I own, or unassigned ones I set to Follow up. */
   follow_ups: number;
@@ -1075,6 +1077,8 @@ export interface WebsiteTemplateInput {
 // Giving each new chat to one online agent automatically (the API's utils/autoAssign.js).
 export interface AutoAssignSetting {
   enabled: boolean;
+  /** An automatically given chat still unanswered this long goes back to Unassigned (0 = never). */
+  replyWithinMinutes?: number;
 }
 
 // The store's AI answering chats nobody owns (the API's utils/aiAssistant.js).
@@ -1775,4 +1779,56 @@ export interface AppointmentsDay {
     messages: number;
     byGroup: Partial<Record<AppointmentStatusGroup, number>>;
   };
+}
+
+/** GET /api/campaigns/:id/export — one campaign, one row per recipient. */
+export interface CampaignExport {
+  campaign: {
+    id: number;
+    name: string;
+    status: CampaignStatus;
+    category: CampaignCategory;
+    template: string | null;
+    templateLanguage: string | null;
+    metaCategory: string | null;
+    line: string | null;
+    flow: string | null;
+    headerMediaUrl: string | null;
+    createdBy: string | null;
+    createdAt: string;
+    submittedBy: string | null;
+    submittedAt: string | null;
+    approvedBy: string | null;
+    approvedAt: string | null;
+    scheduledAt: string | null;
+    startedAt: string | null;
+    completedAt: string | null;
+    pause: string | null;
+    audience: Campaign["audienceSnapshot"] & { segmentName?: string; extraContacts?: number; resolvedCount?: number } | null;
+  };
+  /** False for people who can't read chats: firstReply is then always null. */
+  includesReplyText: boolean;
+  rows: {
+    customerId: number;
+    name: string;
+    phone: string;
+    tags: string;
+    outcome: string;
+    sendStatus: string;
+    messageStatus: string | null;
+    delivered: boolean;
+    read: boolean;
+    sentAt: string | null;
+    repliedAt: string | null;
+    replies: number;
+    firstReply: string | null;
+    errorCode: number | null;
+    error: string | null;
+    attempts: number;
+    billable: boolean | null;
+    pricingCategory: string | null;
+    optedOutNow: boolean;
+    flowStatus: string | null;
+    flowAnswers: string;
+  }[];
 }

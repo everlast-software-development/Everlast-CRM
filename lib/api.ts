@@ -754,6 +754,11 @@ export function apiGetCampaign(id: number) {
   return apiFetch<import("@/types").CampaignResponse>(`/api/campaigns/${id}`);
 }
 
+/** Everything about one campaign, one row per recipient (for the Excel export). */
+export function apiExportCampaign(id: number) {
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignExport }>(`/api/campaigns/${id}/export`);
+}
+
 /** How many people of a finished campaign fall in each resend group. */
 export function apiGetCampaignResendOptions(id: number) {
   return apiFetch<{ success: boolean; data: import("@/types").CampaignResendOptions }>(`/api/campaigns/${id}/resend-options`);

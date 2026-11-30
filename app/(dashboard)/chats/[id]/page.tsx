@@ -78,6 +78,7 @@ import {
 } from "media-chrome/react/media-store";
 import { isWindowClosed } from "@/lib/messagingWindow";
 import { AssigneePicker } from "@/components/AssigneePicker";
+import { ResolveButton } from "@/components/ResolveButton";
 import { AiHandoffBanner } from "@/components/AiHandoffBanner";
 import { ChatViewers } from "@/components/ChatViewers";
 import { ConversationOutcomeControl } from "@/components/ConversationOutcomeControl";
@@ -1809,6 +1810,7 @@ export default function ConversationPage() {
               </span>
             )}
             <AssigneePicker conversationId={id} assignee={conversation.assignedAgent ?? null} />
+            <ResolveButton conversationId={id} status={conversation.status} owner={conversation.assignedAgent ?? null} />
           </>
         )}
         <button
