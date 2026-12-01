@@ -742,12 +742,34 @@ export function apiSetTemplateMedia(id: number, data: { headerMediaUrl?: string;
 }
 
 // Campaigns
-export function apiGetCampaigns() {
-  return apiFetch<import("@/types").CampaignListResponse>("/api/campaigns");
+/** Campaigns in play all, finished ones a page at a time (historyPage / historyLimit), optionally one category. */
+export function apiGetCampaigns(params: { historyPage?: number; historyLimit?: number; category?: string } = {}) {
+  const q = new URLSearchParams();
+  if (params.historyPage) q.set("historyPage", String(params.historyPage));
+  if (params.historyLimit) q.set("historyLimit", String(params.historyLimit));
+  if (params.category && params.category !== "ALL") q.set("category", params.category);
+  const qs = q.toString();
+  return apiFetch<import("@/types").CampaignListResponse>(`/api/campaigns${qs ? "?" + qs : ""}`);
 }
 
-export function apiGetCampaign(id: number) {
-  return apiFetch<import("@/types").CampaignResponse>(`/api/campaigns/${id}`);
+/** One campaign. Its recipients come from apiGetCampaignRecipients; include "recipientIds" for just who is in it (the wizard). */
+export function apiGetCampaign(id: number, opts: { include?: "recipientIds" } = {}) {
+  return apiFetch<import("@/types").CampaignResponse>(`/api/campaigns/${id}${opts.include ? `?include=${opts.include}` : ""}`);
+}
+
+/** A campaign's recipients, a page at a time, with the count per status. */
+export function apiGetCampaignRecipients(id: number, params: { page?: number; limit?: number; status?: string; search?: string } = {}) {
+  const q = new URLSearchParams();
+  if (params.page) q.set("page", String(params.page));
+  if (params.limit) q.set("limit", String(params.limit));
+  if (params.status && params.status !== "ALL") q.set("status", params.status);
+  if (params.search) q.set("search", params.search);
+  return apiFetch<{
+    success: boolean;
+    data: import("@/types").CampaignRecipient[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+    counts: { ALL: number; SENT: number; FAILED: number; SKIPPED: number; PENDING: number };
+  }>(`/api/campaigns/${id}/recipients?${q.toString()}`);
 }
 
 /** Everything about one campaign, one row per recipient (for the Excel export). */
@@ -1250,6 +1272,15 @@ export function apiPreviewAppointmentReminder(date: string, kind: import("@/type
 /** Send one chosen appointment's reminder now, to test. Never twice per appointment. */
 export function apiRunAppointmentReminder(body: { date: string; kind: import("@/types").ReminderKind; appointmentId: string }) {
   return apiFetch<{ success: boolean; data: { date: string; kind: string; mode: string; sent: number; failed: number; skipped: number; considered: number } }>("/api/automations/appointment-reminder/run", { method: "POST", body: JSON.stringify(body) }, { numberScoped: false });
+}
+
+/** One person's appointments across all dates, by name or phone (Dok32). */
+export function apiSearchAppointments(q: string) {
+  return apiFetch<{ success: boolean; data: import("@/types").AppointmentSearchResult }>(
+    `/api/appointments/search?q=${encodeURIComponent(q)}`,
+    {},
+    { numberScoped: false },
+  );
 }
 
 /** The clinic's appointments on one day from Dok32 ("2026-11-27"; omitted = today). */

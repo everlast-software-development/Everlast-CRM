@@ -17,8 +17,10 @@ import {
   Hourglass,
   Send,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
-import type { Campaign, CampaignCategory } from "@/types";
+import type { Campaign, CampaignCategory, CampaignListResponse } from "@/types";
 import {
   apiGetCampaigns,
   apiGetActiveCampaignProgress,
@@ -395,13 +397,23 @@ export default function CampaignsPage() {
   // draft is submitted for an admin to approve instead of sent.
   const canSend = can("campaign:send");
   const [submittingIds, setSubmittingIds] = useState<Set<number>>(new Set());
+  // Finished campaigns come a page at a time (the server works out their
+  // delivered / read / replied counts only for that page).
+  const [historyPage, setHistoryPage] = useState(1);
+  const [history, setHistory] = useState<CampaignListResponse["history"] | null>(null);
+  const [lineCategories, setLineCategories] = useState<CampaignCategory[] | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const load = useCallback(() => {
-    apiGetCampaigns()
-      .then((res) => setCampaigns(res.data))
+    apiGetCampaigns({ historyPage, category: categoryFilter })
+      .then((res) => {
+        setCampaigns(res.data);
+        setHistory(res.history ?? null);
+        if (res.categories) setLineCategories(res.categories);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, []);
+  }, [historyPage, categoryFilter]);
 
   const review = useCampaignReview(load);
 
@@ -574,11 +586,23 @@ export default function CampaignsPage() {
   const clearSelection = () => setSelectedIds(new Set());
 
   // Only offer chips for categories that actually have campaigns.
-  const presentCategories = CAMPAIGN_CATEGORIES.filter((cat) => campaigns.some((c) => c.category === cat.value));
+  // (From the server: the list holds only one page of finished campaigns.)
+  const presentCategories = CAMPAIGN_CATEGORIES.filter((cat) => (lineCategories ? lineCategories.includes(cat.value) : campaigns.some((c) => c.category === cat.value)));
   const visible = categoryFilter === "ALL" ? campaigns : campaigns.filter((c) => c.category === categoryFilter);
 
-  const handleExport = () => {
-    const completed = visible.filter((c) => c.status === "COMPLETED");
+  // Every completed campaign (not just this page), fetched when asked.
+  const handleExport = async () => {
+    setExporting(true);
+    let all: Campaign[];
+    try {
+      all = (await apiGetCampaigns({ historyLimit: 1000, category: categoryFilter })).data;
+    } catch {
+      toast.error("Couldn't export the campaigns.");
+      setExporting(false);
+      return;
+    }
+    setExporting(false);
+    const completed = all.filter((c) => c.status === "COMPLETED");
     const rows = [
       ["Name", "Status", "Category", "Recipients", "Sent", "Failed", "Delivered", "Read", "Replied", "Started", "Completed"],
       ...completed.map((c) => [
@@ -669,7 +693,7 @@ export default function CampaignsPage() {
           <div>
             <h1 className="text-[22px] font-bold text-gray-900">Campaigns</h1>
             <p className="text-[13px] text-gray-400 mt-0.5">
-              {sent.filter(c => c.status === "COMPLETED").length} sent
+              {history?.completed ?? sent.filter(c => c.status === "COMPLETED").length} sent
               {paused.length > 0 && ` · ${paused.length} paused`}
               {pending.length > 0 && ` · ${pending.length} awaiting approval`}
               {scheduled.length > 0 && ` · ${scheduled.length} scheduled`}
@@ -679,9 +703,10 @@ export default function CampaignsPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={handleExport}
-              className="flex items-center gap-1.5 text-[13px] font-medium text-gray-600 border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded-xl transition-colors cursor-pointer"
+              disabled={exporting}
+              className="flex items-center gap-1.5 text-[13px] font-medium text-gray-600 border border-gray-200 hover:bg-gray-50 px-3 py-2 rounded-xl transition-colors cursor-pointer disabled:opacity-60"
             >
-              <Upload className="w-4 h-4" />
+              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
               Export
             </button>
             {canWrite && (
@@ -704,7 +729,7 @@ export default function CampaignsPage() {
               return (
                 <button
                   key={cat.value}
-                  onClick={() => setCategoryFilter(cat.value)}
+                  onClick={() => { setCategoryFilter(cat.value); setHistoryPage(1); }}
                   className={`px-3 py-1 rounded-full text-[12px] font-medium border transition-colors cursor-pointer ${
                     active
                       ? "bg-brand text-white border-brand"
@@ -1007,6 +1032,34 @@ export default function CampaignsPage() {
                 </tbody>
               </table>
             </div>
+            {history && history.totalPages > 1 && (
+              <div className="flex items-center justify-between mt-3 text-[12.5px] text-gray-500">
+                <span>
+                  {(history.page - 1) * history.limit + 1}–{Math.min(history.page * history.limit, history.total)} of {history.total}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                    disabled={history.page <= 1}
+                    aria-label="Previous page"
+                    className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="px-2">Page {history.page} of {history.totalPages}</span>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryPage((p) => Math.min(history.totalPages, p + 1))}
+                    disabled={history.page >= history.totalPages}
+                    aria-label="Next page"
+                    className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

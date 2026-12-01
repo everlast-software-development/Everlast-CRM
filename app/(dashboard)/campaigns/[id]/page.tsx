@@ -6,9 +6,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   XCircle,
-  Clock,
-  AlertCircle,
-  SkipForward,
   Hourglass,
   Pencil,
   Repeat2,
@@ -16,8 +13,9 @@ import {
   Loader2,
 } from "lucide-react";
 import { CampaignResendDialog } from "@/components/CampaignResendDialog";
+import { CampaignRecipientsTable } from "@/components/CampaignRecipientsTable";
 import { downloadCampaignXlsx } from "@/components/campaignExportXlsx";
-import type { Campaign, CampaignRecipient } from "@/types";
+import type { Campaign } from "@/types";
 import { apiExportCampaign, apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
 import Link from "next/link";
 import { FlowPicker } from "@/components/flows/FlowPicker";
@@ -45,35 +43,6 @@ function pct(num: number, denom: number): string {
   if (denom === 0) return "0%";
   return `${Math.round((num / denom) * 100)}%`;
 }
-
-function initials(name: string | null | undefined): string {
-  if (!name) return "?";
-  return name.split(" ").slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-}
-
-const STATUS_ICON: Record<string, React.ReactNode> = {
-  SENT: <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />,
-  FAILED: <AlertCircle className="w-3.5 h-3.5 text-red-500" />,
-  SKIPPED: <SkipForward className="w-3.5 h-3.5 text-gray-400" />,
-  PENDING: <Clock className="w-3.5 h-3.5 text-amber-400" />,
-  SENDING: <Clock className="w-3.5 h-3.5 text-blue-500 animate-pulse" />,
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  SENT: "Sent",
-  FAILED: "Failed",
-  SKIPPED: "Skipped",
-  PENDING: "Pending",
-  SENDING: "Sending",
-};
-
-const STATUS_CLASS: Record<string, string> = {
-  SENT: "bg-green-50 text-green-700",
-  FAILED: "bg-red-50 text-red-600",
-  SKIPPED: "bg-gray-100 text-gray-500",
-  PENDING: "bg-amber-50 text-amber-600",
-  SENDING: "bg-blue-50 text-blue-600",
-};
 
 // ── Stat Card ─────────────────────────────────────────────────────────────────
 
@@ -134,10 +103,7 @@ export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [recipients, setRecipients] = useState<CampaignRecipient[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [resendOpen, setResendOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const toast = useToast();
@@ -160,7 +126,6 @@ export default function CampaignDetailPage() {
     apiGetCampaign(Number(id))
       .then((res) => {
         setCampaign(res.data);
-        setRecipients(res.data.recipients ?? []);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -206,24 +171,6 @@ export default function CampaignDetailPage() {
       </div>
     );
   }
-
-  const sentR = recipients.filter((r) => r.status === "SENT");
-  const failedR = recipients.filter((r) => r.status === "FAILED");
-  const skippedR = recipients.filter((r) => r.status === "SKIPPED");
-  // Rows a send loop has claimed but not finished count as pending here.
-  const pendingR = recipients.filter((r) => r.status === "PENDING" || r.status === "SENDING");
-
-  const filtered = recipients.filter((r) => {
-    const matchSearch =
-      !search ||
-      r.customer?.name?.toLowerCase().includes(search.toLowerCase()) ||
-      r.customer?.phone?.includes(search);
-    const matchStatus =
-      statusFilter === "ALL" ||
-      r.status === statusFilter ||
-      (statusFilter === "PENDING" && r.status === "SENDING");
-    return matchSearch && matchStatus;
-  });
 
   const CAMPAIGN_STATUS_CLASS: Record<string, string> = {
     COMPLETED: "bg-green-50 text-green-700",
@@ -408,93 +355,8 @@ export default function CampaignDetailPage() {
         {/* Replies — who answered, and whether they've been answered back */}
         {campaign.status !== "DRAFT" && <CampaignReplies campaignId={campaign.id} />}
 
-        {/* Recipient table */}
-        <div>
-          <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-            <p className="text-[11px] font-bold tracking-wider text-gray-400 uppercase">
-              Recipients · {recipients.length}
-            </p>
-            <div className="flex items-center gap-2">
-              {/* Status filter */}
-              <div className="flex items-center gap-1 bg-white border border-gray-200 rounded-xl p-1">
-                {["ALL", "SENT", "FAILED", "SKIPPED", "PENDING"].map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setStatusFilter(s)}
-                    className={`text-[11px] font-medium px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
-                      statusFilter === s
-                        ? "bg-gray-900 text-white dark:text-gray-50"
-                        : "text-gray-500 hover:text-gray-700"
-                    }`}
-                  >
-                    {s === "ALL" ? "All" : STATUS_LABEL[s]}
-                    {s !== "ALL" && (
-                      <span className="ml-1 opacity-60">
-                        ({s === "SENT" ? sentR.length : s === "FAILED" ? failedR.length : s === "SKIPPED" ? skippedR.length : pendingR.length})
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-              {/* Search */}
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name or phone…"
-                className="text-[13px] border border-gray-200 rounded-xl px-3 py-1.5 outline-none focus:border-brand focus:ring-1 focus:ring-brand/20 w-48"
-              />
-            </div>
-          </div>
-
-          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="border-b border-gray-100">
-                  <th className="text-left px-5 py-3 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Contact</th>
-                  <th className="text-left px-4 py-3 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Phone</th>
-                  <th className="text-left px-4 py-3 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Status</th>
-                  <th className="text-left px-4 py-3 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Sent at</th>
-                  <th className="text-left px-5 py-3 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Error</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-gray-400 text-[13px]">
-                      No recipients match your filter.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((r) => (
-                    <tr key={r.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-brand/10 flex items-center justify-center text-[11px] font-bold text-brand-fg shrink-0">
-                            {initials(r.customer?.name)}
-                          </div>
-                          <span className="font-medium text-gray-800">{r.customer?.name ?? "—"}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500">{r.customer?.phone ?? "—"}</td>
-                      <td className="px-4 py-3">
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full ${STATUS_CLASS[r.status]}`}>
-                          {STATUS_ICON[r.status]}
-                          {STATUS_LABEL[r.status]}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500 text-[12px]">
-                        {r.sentAt ? formatDateTime(r.sentAt) : "—"}
-                      </td>
-                      <td className="px-5 py-3 text-[12px] text-red-500 max-w-[200px] truncate">
-                        {r.error ?? "—"}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        {/* Recipient table — a page at a time from the server */}
+        <CampaignRecipientsTable campaignId={campaign.id} />
 
       </div>
 

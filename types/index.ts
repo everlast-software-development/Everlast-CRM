@@ -561,6 +561,10 @@ export interface CampaignRecipient {
 export interface CampaignListResponse {
   success: boolean;
   data: Campaign[];
+  /** Finished campaigns (completed / cancelled) come a page at a time. */
+  history?: { page: number; limit: number; total: number; totalPages: number; completed: number };
+  /** Categories that exist on this line (for the filter chips). */
+  categories?: CampaignCategory[];
 }
 
 export interface CampaignResponse {
@@ -1839,14 +1843,15 @@ export interface CampaignExport {
 export type ReminderKind = "h48" | "h24";
 export interface ReminderKindSettings {
   enabled: boolean;
-  templateId: number | null;
-  /** What fills each numbered blank: blanks[0] → {{1}}, … (field keys). */
-  blanks: string[];
 }
 export interface AppointmentReminderSettings {
   /** test = only appointments whose phone is a staff test phone; live = every patient. */
   mode: "test" | "live";
   numberId: number | null;
+  /** One Utility template for both reminders; only the timing differs. */
+  templateId: number | null;
+  /** What fills each numbered blank: blanks[0] → {{1}}, … (field keys). */
+  blanks: string[];
   h48: ReminderKindSettings;
   h24: ReminderKindSettings;
   confirmReply: string;
@@ -1884,4 +1889,12 @@ export interface AppointmentReminderPreview {
   mode: "test" | "live";
   toSend: number;
   rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null; already: string | null; dueAt: string }[];
+}
+
+/** GET /api/appointments/search — one person's appointments across all dates. */
+export interface AppointmentSearchResult {
+  q: string;
+  patients: { name: string; phone: string | null; customerId: number | null; conversationId: number | null; appointments: ClinicAppointment[] }[];
+  /** More than 300 appointments matched: only the newest 300 are shown. */
+  truncated: boolean;
 }

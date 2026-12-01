@@ -1499,7 +1499,7 @@ function NewCampaignContent() {
   // Load draft if ?draft=ID is in the URL
   useEffect(() => {
     if (!draftCampaignId) return;
-    apiGetCampaign(draftCampaignId)
+    apiGetCampaign(draftCampaignId, { include: "recipientIds" })
       .then((res) => {
         const c = res.data;
         setCampaignName(c.name);
