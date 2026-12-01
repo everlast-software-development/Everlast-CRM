@@ -115,7 +115,7 @@ const chatting: DocPage = {
   icon: MessageSquareText,
   description: "Text, saved replies, files, what patients send, message status",
   keywords:
-    "send message reply media image pdf attach emoji saved replies slash / voice note location sticker reaction delete copy quote ticks read delivered viewing typing seen by take over الرد الردود الجاهزة",
+    "send message reply media image pdf attach emoji saved replies slash / voice note location sticker reaction copy quote ticks read delivered viewing typing seen by take over الرد الردود الجاهزة",
   visible: inboxUser,
   body: (ctx) => (
     <Bilingual>
@@ -271,9 +271,8 @@ const chatting: DocPage = {
               ),
               t(<><Ui>Copy</Ui>: copy the text.</>, <><Ui>Copy</Ui>: نسخ النص.</>),
               t(
-                <><Ui>Delete</Ui>: only your own sent messages. It removes the message here, but <b>WhatsApp can&apos;t recall it</b>. The
-                  patient&apos;s copy stays.</>,
-                <><Ui>Delete</Ui>: لرسائلك فقط. تُحذف الرسالة من هنا، لكن <b>واتساب لا يسحبها</b> من عند المريض، فتبقى عنده.</>,
+                <>A sent message can&apos;t be edited or deleted: WhatsApp doesn&apos;t allow it for business accounts. To fix a mistake, reply to it with the correction.</>,
+                <>لا يمكن تعديل الرسالة بعد إرسالها أو حذفها: واتساب لا يسمح بذلك لحسابات الأعمال. لتصحيح خطأ، رُدّ على الرسالة بالتصحيح.</>,
               ),
             ]}
           />

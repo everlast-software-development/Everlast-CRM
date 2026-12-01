@@ -41,7 +41,6 @@ import {
   apiGetUser,
   apiGetTemplates,
   apiSendTemplate,
-  apiDeleteMessage,
   apiFetchMediaBlob,
   apiSendTyping,
   ApiError,
@@ -1199,22 +1198,6 @@ export default function ConversationPage() {
     id: string | number;
     username: string;
   } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: number } | null>(null);
-  const [deletingMsg, setDeletingMsg] = useState(false);
-
-  async function handleConfirmDeleteMessage() {
-    if (!deleteTarget) return;
-    setDeletingMsg(true);
-    try {
-      await apiDeleteMessage(deleteTarget.id);
-      setDeleteTarget(null);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete message.");
-    } finally {
-      setDeletingMsg(false);
-    }
-  }
-
   useEffect(() => {
     try {
       const stored = localStorage.getItem("user");
@@ -2014,7 +1997,7 @@ export default function ConversationPage() {
                       <MessageMenu
                         onReply={() => setReplyingTo({ id: Number(msg.id ?? msg._id), content: tpl.body, messageType: msg.messageType, senderType: msg.senderType, mediaUrl: null })}
                         copyText={tpl.body}
-                        onDelete={!isSending && !msg.deletedAt && String(msg.senderId) === String(user?.id) ? () => setDeleteTarget({ id: Number(msg.id ?? msg._id) }) : undefined}
+                       
                       />
                       <div className="max-w-[65%] min-w-0">
                         {senderChanged && nameLabel}
@@ -2115,7 +2098,7 @@ export default function ConversationPage() {
                     <MessageMenu
                       onReply={() => setReplyingTo({ id: Number(msg.id ?? msg._id), content: msg.content, messageType: msg.messageType, senderType: msg.senderType, mediaUrl: msg.mediaUrl ?? (msg.messageType === "IMAGE" ? msg.content : null) })}
                       copyText={msg.messageType === "TEXT" ? msg.content : null}
-                      onDelete={!isSending && !msg.deletedAt && String(msg.senderId) === String(user?.id) ? () => setDeleteTarget({ id: Number(msg.id ?? msg._id) }) : undefined}
+                     
                     />
                     <div className={isMediaMsg ? "" : "max-w-[65%] min-w-0"}>
                       {senderChanged && nameLabel}
@@ -2508,36 +2491,6 @@ export default function ConversationPage() {
           </div>
         </div>,
         document.body,
-      )}
-      {deleteTarget && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-black/40 flex items-center justify-center px-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-[380px] max-w-full p-6" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-[15px] font-bold text-gray-900 mb-1.5">Delete this message?</h3>
-            <p className="text-[13px] text-gray-500 mb-5">
-              This removes it from the chat here, but it can't be recalled from WhatsApp itself — the customer's copy stays as-is.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDeleteTarget(null)}
-                disabled={deletingMsg}
-                className="px-4 py-2 rounded-xl text-[13px] font-medium text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeleteMessage}
-                disabled={deletingMsg}
-                className="px-4 py-2 rounded-xl text-[13px] font-semibold text-white bg-red-500 hover:bg-red-600 transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-1.5"
-              >
-                {deletingMsg && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>,
-        document.body
       )}
     </div>
     {showInfo && (

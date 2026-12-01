@@ -58,7 +58,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
   ],
   SUPERVISOR: [
     "conversation:read", "conversation:write", "conversation:assign",
-    "message:send", "message:delete_own",
+    "message:send",
     "contact:read", "contact:write",
     "list:read",
     "segment:read",
@@ -79,7 +79,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
   ],
   AGENT: [
     "conversation:read", "conversation:write", "conversation:assign",
-    "message:send", "message:delete_own",
+    "message:send",
     "contact:read", "contact:write",
     "template:read",
     "saved_reply:read",

@@ -17,7 +17,7 @@
 
 export type Permission =
   | "conversation:read" | "conversation:write" | "conversation:assign"
-  | "message:send" | "message:delete_own"
+  | "message:send"
   | "contact:read" | "contact:write" | "contact:import"
   | "contact:delete" | "contact:bulk_delete"
   | "list:read" | "list:write"

@@ -1,22 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Copy, CornerUpLeft, Trash2 } from "lucide-react";
+import { ChevronDown, Copy, CornerUpLeft } from "lucide-react";
 
 // WhatsApp Web's message menu: hovering a message shows a small ⌄ beside it;
-// clicking opens Reply / Copy / Delete. Replaces double-click-to-reply, so a
-// double-click selects text the way it does everywhere else.
+// clicking opens Reply / Copy. Replaces double-click-to-reply, so a
+// double-click selects text the way it does everywhere else. (No Delete:
+// WhatsApp can't unsend a business's message, so deleting only hid it here.)
 export function MessageMenu({
   onReply,
   copyText,
-  onDelete,
   align = "right",
 }: {
   onReply: () => void;
   /** Text to copy; omit for media-only messages. */
   copyText?: string | null;
-  /** Only for messages the current user may delete. */
-  onDelete?: () => void;
   /** Which side of the button the menu opens toward (the bubble's side). */
   align?: "left" | "right";
 }) {
@@ -75,11 +73,6 @@ export function MessageMenu({
               <Copy className="w-4 h-4 text-gray-400" /> {copied ? "Copied" : "Copy"}
             </button>
           ) : null}
-          {onDelete && (
-            <button type="button" role="menuitem" onClick={() => { onDelete(); setOpen(false); }} className={`${item} text-red-600`}>
-              <Trash2 className="w-4 h-4" /> Delete
-            </button>
-          )}
         </div>
       )}
     </div>
