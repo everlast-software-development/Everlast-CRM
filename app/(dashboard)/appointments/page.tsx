@@ -241,7 +241,7 @@ function Row({ a }: { a: ClinicAppointment }) {
         ) : a.reminder.response === "RESCHEDULE" ? (
           <span className="font-semibold text-amber-700">Wants to reschedule</span>
         ) : a.reminder.status === "SENT" ? (
-          <span className="text-gray-600">Sent, no answer yet</span>
+          <span className="text-gray-600">{a.reminder.kind === "h48" ? "48h" : "24h"} reminder sent, no answer yet</span>
         ) : (
           <span className="text-gray-400">{a.reminder.status === "FAILED" ? "Failed" : a.reminder.status === "SKIPPED" ? "Skipped (opted out)" : "Sending"}</span>
         )}

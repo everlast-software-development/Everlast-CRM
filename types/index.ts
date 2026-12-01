@@ -1767,7 +1767,7 @@ export interface ClinicAppointment {
   customerId: number | null;
   conversationId: number | null;
   /** The appointment reminder sent for it, if any. */
-  reminder?: { status: string; response: "CONFIRMED" | "RESCHEDULE" | null; at: string } | null;
+  reminder?: { status: string; response: "CONFIRMED" | "RESCHEDULE" | null; kind?: ReminderKind; at: string } | null;
 }
 export interface AppointmentsDay {
   /** YYYY-MM-DD, clinic time */
@@ -1836,24 +1836,27 @@ export interface CampaignExport {
 }
 
 // ── Automated messages: the appointment reminder (the API's utils/appointmentReminder.js) ──
-export interface AppointmentReminderSettings {
+export type ReminderKind = "h48" | "h24";
+export interface ReminderKindSettings {
   enabled: boolean;
-  /** test = only appointments whose phone is a staff test phone; live = every patient. */
-  mode: "test" | "live";
-  numberId: number | null;
   templateId: number | null;
   /** What fills each numbered blank: blanks[0] → {{1}}, … (field keys). */
   blanks: string[];
-  /** Daily, Dubai time, for tomorrow's appointments. */
-  sendAt: string;
+}
+export interface AppointmentReminderSettings {
+  /** test = only appointments whose phone is a staff test phone; live = every patient. */
+  mode: "test" | "live";
+  numberId: number | null;
+  h48: ReminderKindSettings;
+  h24: ReminderKindSettings;
   confirmReply: string;
   rescheduleReply: string;
-  lastRunDay: string | null;
 }
 export interface AppointmentReminderRow {
   id: number;
   appointmentId: string;
   appointmentAt: string;
+  kind: ReminderKind;
   customerId: number;
   conversationId: number | null;
   phone: string;
@@ -1867,6 +1870,7 @@ export interface AppointmentReminderRow {
 }
 export interface AppointmentReminderPage {
   settings: AppointmentReminderSettings;
+  kinds: { key: ReminderKind; hours: number; label: string }[];
   testPhones: string[];
   fields: { key: string; label: string; sample: string }[];
   templates: { id: number; name: string; language: string; body: string; footer: string | null; buttons: { type?: string; title: string }[] | null; wabaId: string; category: string; blanks: number }[];
@@ -1876,7 +1880,8 @@ export interface AppointmentReminderPage {
 }
 export interface AppointmentReminderPreview {
   date: string;
+  kind: ReminderKind;
   mode: "test" | "live";
   toSend: number;
-  rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null }[];
+  rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null; already: string | null; dueAt: string }[];
 }
