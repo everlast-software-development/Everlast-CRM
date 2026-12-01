@@ -14,11 +14,12 @@ import { NoAccess } from "@/components/NoAccess";
 import { PageSpinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { LoadError, SectionCard, Toggle, errorMessage, inputCls, labelCls, primaryBtnCls, secondaryBtnCls } from "@/components/settings/shared";
-import type { AppointmentReminderPage, AppointmentReminderPreview, AppointmentReminderSettings, ReminderKind, ReminderKindSettings } from "@/types";
+import type { AppointmentReminderPage, AppointmentReminderPreview, AppointmentReminderSettings, ReminderKind } from "@/types";
 
 // Automated messages (admins): messages the CRM sends by itself. For now the
-// appointment reminders: 48 hours and 24 hours before each Dok32 appointment,
-// each with its own Utility template; Confirm / Reschedule taps are handled
+// appointment reminder: ONE Utility template, sent 48 hours and/or 24 hours
+// before each Dok32 appointment (only the timing differs). A patient's Confirm
+// sets the appointment to "Confirmed - W" in Dok32; Reschedule goes to an agent
 // (the API's utils/appointmentReminder.js).
 
 const TZ = "Asia/Dubai";
@@ -46,6 +47,8 @@ export default function AutomationsPage() {
   }, []);
   useEffect(() => { if (allowed) load(); }, [allowed, load]);
 
+  const template = useMemo(() => page?.templates.find((t) => t.id === draft?.templateId) ?? null, [page, draft?.templateId]);
+
   if (!ready) return <PageSpinner />;
   if (!allowed) return <NoAccess what="automated messages" />;
   if (loadError) return <div className="p-6"><LoadError message={loadError} onRetry={load} /></div>;
@@ -54,7 +57,10 @@ export default function AutomationsPage() {
   const saved = page.settings;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const set = (patch: Partial<AppointmentReminderSettings>) => setDraft((d) => (d ? { ...d, ...patch } : d));
-  const setKind = (kind: ReminderKind, patch: Partial<ReminderKindSettings>) => setDraft((d) => (d ? { ...d, [kind]: { ...d[kind], ...patch } } : d));
+  const need = template?.blanks ?? 0;
+  const ready_ = !!template && !!draft.numberId && draft.blanks.length >= need && draft.blanks.slice(0, need).every(Boolean);
+  const sampleOf = (key: string) => page.fields.find((f) => f.key === key)?.sample ?? "—";
+  const filled = template ? template.body.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => (draft.blanks[Number(n) - 1] ? sampleOf(draft.blanks[Number(n) - 1]) : `[{{${n}}} not set]`)) : "";
 
   async function save(next: AppointmentReminderSettings, message = "Saved") {
     setSaving(true);
@@ -85,10 +91,10 @@ export default function AutomationsPage() {
 
         <SectionCard
           title="Appointment reminder"
-          description="Patients with an appointment in Dok32 that's still Unconfirmed or No answer get a reminder 48 hours and/or 24 hours before it, one per phone. A reminder due in quiet hours (21:00–09:00) goes earlier, before they start. Nothing is written to Dok32."
+          description="One reminder message, sent 48 hours and/or 24 hours before each Dok32 appointment that's still Unconfirmed or No answer (one per phone). A reminder due in quiet hours (21:00–09:00) goes earlier. When the patient taps Confirm, the appointment becomes “Confirmed - W” in Dok32."
         >
           <div className="space-y-6">
-            {/* Shared: who, line, replies */}
+            {/* Who + line */}
             <div>
               <p className={labelCls}>Who gets it</p>
               <div className="grid sm:grid-cols-2 gap-2.5">
@@ -107,42 +113,119 @@ export default function AutomationsPage() {
               </div>
             </div>
 
-            <label className="block sm:max-w-sm">
-              <span className={labelCls}>WhatsApp line</span>
-              <select
-                value={draft.numberId ?? ""}
-                onChange={(e) => set({ numberId: e.target.value ? Number(e.target.value) : null, h48: { ...draft.h48, templateId: null, blanks: [], enabled: false }, h24: { ...draft.h24, templateId: null, blanks: [], enabled: false } })}
-                className={inputCls}
-              >
-                <option value="">Choose…</option>
-                {page.lines.map((l) => <option key={l.id} value={l.id}>{l.label}{l.displayPhoneNumber ? ` · ${l.displayPhoneNumber}` : ""}</option>)}
-              </select>
-            </label>
+            <div className="grid sm:grid-cols-2 gap-3">
+              <label className="block">
+                <span className={labelCls}>WhatsApp line</span>
+                <select
+                  value={draft.numberId ?? ""}
+                  onChange={(e) => set({ numberId: e.target.value ? Number(e.target.value) : null, templateId: null, blanks: [], h48: { enabled: false }, h24: { enabled: false } })}
+                  className={inputCls}
+                >
+                  <option value="">Choose…</option>
+                  {page.lines.map((l) => <option key={l.id} value={l.id}>{l.label}{l.displayPhoneNumber ? ` · ${l.displayPhoneNumber}` : ""}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className={labelCls}>Reminder template (Utility)</span>
+                <select value={draft.templateId ?? ""} onChange={(e) => set({ templateId: e.target.value ? Number(e.target.value) : null, blanks: [] })} disabled={!draft.numberId} className={inputCls}>
+                  <option value="">{draft.numberId ? "Choose…" : "Choose the line first"}</option>
+                  {lineTemplates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.blanks ? ` · ${t.blanks} blanks` : ""}</option>)}
+                </select>
+                {!!draft.numberId && lineTemplates.length === 0 && <span className="block text-[11.5px] text-gray-400 mt-1">No approved Utility template on this line yet.</span>}
+              </label>
+            </div>
 
-            {/* One card per reminder */}
-            <div className="grid lg:grid-cols-2 gap-4">
-              {page.kinds.map((k) => (
-                <ReminderCard
-                  key={k.key}
-                  kind={k.key}
-                  label={k.label}
-                  settings={draft[k.key]}
-                  savedEnabled={saved[k.key].enabled}
-                  templates={lineTemplates}
-                  fields={page.fields}
-                  disabled={!draft.numberId}
-                  saving={saving}
-                  dirty={dirty}
-                  onChange={(patch) => setKind(k.key, patch)}
-                  onToggle={(on) => save({ ...draft, [k.key]: { ...draft[k.key], enabled: on } }, on ? `Reminder "${k.label}" switched on` : `Reminder "${k.label}" switched off`)}
-                />
-              ))}
+            {/* The one template: blanks + how it reads */}
+            {template && (
+              <div className="grid lg:grid-cols-2 gap-4">
+                {need > 0 && (
+                  <div>
+                    <p className={labelCls}>What fills each blank</p>
+                    <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 bg-white">
+                      {Array.from({ length: need }, (_, i) => (
+                        <div key={i} className="flex items-center gap-2 px-3 py-1.5">
+                          <span className="w-10 text-[12px] font-mono text-gray-500">{`{{${i + 1}}}`}</span>
+                          <select
+                            value={draft.blanks[i] ?? ""}
+                            onChange={(e) => {
+                              const next = [...draft.blanks];
+                              while (next.length < need) next.push("");
+                              next[i] = e.target.value;
+                              set({ blanks: next });
+                            }}
+                            aria-label={`What fills {{${i + 1}}}`}
+                            className="flex-1 min-w-0 text-[12.5px] bg-white border border-gray-200 rounded-lg px-2 py-1 cursor-pointer"
+                          >
+                            <option value="">Choose…</option>
+                            {page.fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <p className={labelCls}>How it reads</p>
+                  <div className="rounded-xl bg-[#EFEAE2] p-2.5">
+                    <div className="bg-white rounded-lg shadow-sm px-3 py-2">
+                      <p className="text-[12.5px] text-gray-800 whitespace-pre-wrap leading-snug max-h-72 overflow-y-auto" dir="auto">{filled}</p>
+                      {template.footer && <p className="text-[11px] text-gray-400 mt-1">{template.footer}</p>}
+                      {!!template.buttons?.length && (
+                        <div className="mt-1.5 border-t border-gray-100 pt-1 space-y-0.5">
+                          {template.buttons.map((b, i) => (
+                            <p key={i} className="text-center text-[12px] text-sky-600 font-medium">
+                              {b.title}
+                              {(b.type ?? "QUICK_REPLY") === "QUICK_REPLY" && i < 2 && <span className="text-gray-400 font-normal">{i === 0 ? " · Confirmed - W in Dok32" : " · to an agent"}</span>}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* When: the two sends of the same message */}
+            <div>
+              <p className={labelCls}>When it&apos;s sent</p>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {page.kinds.map((k) => {
+                  const on = saved[k.key].enabled;
+                  return (
+                    <div key={k.key} className={`flex items-start justify-between gap-3 rounded-xl border p-3.5 ${on ? "border-emerald-200 bg-emerald-50/40" : "border-gray-200"}`}>
+                      <div className="flex items-start gap-2.5">
+                        <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${on ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-400"}`}>
+                          <BellRing className="w-4 h-4" />
+                        </span>
+                        <div>
+                          <p className="text-[13.5px] font-bold text-gray-900">{k.label}</p>
+                          <p className="text-[12px] text-gray-500">
+                            {on ? "On" : "Off"}
+                            {k.key === "h24" ? " · skipped if they answered the 48-hour one" : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <Toggle
+                        checked={on}
+                        onChange={(next) => save({ ...draft, [k.key]: { enabled: next } }, next ? `"${k.label}" switched on` : `"${k.label}" switched off`)}
+                        disabled={saving || (!on && (!ready_ || dirty))}
+                        label={`${k.label} on`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              {(!ready_ || dirty) && !saved.h48.enabled && !saved.h24.enabled && (
+                <p className="mt-2 text-[11.5px] text-amber-700">Choose the line, the template and every blank, and save, before switching a reminder on.</p>
+              )}
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
               <label className="block">
                 <span className={labelCls}>Reply after Confirm</span>
                 <textarea value={draft.confirmReply} onChange={(e) => set({ confirmReply: e.target.value })} rows={4} dir="auto" className={inputCls} />
+                <span className="block text-[11.5px] text-gray-400 mt-1">The appointment also becomes “Confirmed - W” in Dok32 (if it&apos;s still Unconfirmed or No answer).</span>
               </label>
               <label className="block">
                 <span className={labelCls}>Reply after Reschedule</span>
@@ -194,23 +277,31 @@ export default function AutomationsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {page.recent.map((r) => (
-                    <tr key={r.id} className="border-t border-gray-50 align-top">
-                      <td className="px-3 py-2 whitespace-nowrap text-gray-500">{fmt(r.createdAt)}{r.test && <span className="ml-1 text-[10.5px] text-sky-600">test</span>}</td>
-                      <td className="px-3 py-2 whitespace-nowrap text-gray-600">{KIND_SHORT[r.kind] ?? r.kind}</td>
-                      <td className="px-3 py-2" dir="auto">
-                        {r.conversationId ? <Link href={`/chats/${r.conversationId}`} className="text-brand-fg hover:underline">{r.details?.name || r.phone}</Link> : r.details?.name || r.phone}
-                      </td>
-                      <td className="px-3 py-2 text-gray-600">{[r.details?.treatment, r.details?.date, r.details?.time].filter(Boolean).join(" · ")}</td>
-                      <td className="px-3 py-2">
-                        <span className={r.status === "SENT" ? "text-gray-700" : r.status === "FAILED" ? "text-red-600" : "text-gray-400"}>{r.status.toLowerCase()}</span>
-                        {r.error && <span className="block text-[11px] text-gray-400 max-w-[220px] truncate" title={r.error}>{r.error}</span>}
-                      </td>
-                      <td className="px-3 py-2 whitespace-nowrap">
-                        {r.response === "CONFIRMED" ? <span className="text-emerald-700 font-semibold">Confirmed</span> : r.response === "RESCHEDULE" ? <span className="text-amber-700 font-semibold">Reschedule</span> : <span className="text-gray-300">—</span>}
-                      </td>
-                    </tr>
-                  ))}
+                  {page.recent.map((r) => {
+                    const dok32 = (r.details as { dok32?: { changed?: boolean; reason?: string } } | null)?.dok32;
+                    return (
+                      <tr key={r.id} className="border-t border-gray-50 align-top">
+                        <td className="px-3 py-2 whitespace-nowrap text-gray-500">{fmt(r.createdAt)}{r.test && <span className="ml-1 text-[10.5px] text-sky-600">test</span>}</td>
+                        <td className="px-3 py-2 whitespace-nowrap text-gray-600">{KIND_SHORT[r.kind] ?? r.kind}</td>
+                        <td className="px-3 py-2" dir="auto">
+                          {r.conversationId ? <Link href={`/chats/${r.conversationId}`} className="text-brand-fg hover:underline">{r.details?.name || r.phone}</Link> : r.details?.name || r.phone}
+                        </td>
+                        <td className="px-3 py-2 text-gray-600">{[r.details?.treatment, r.details?.date, r.details?.time].filter(Boolean).join(" · ")}</td>
+                        <td className="px-3 py-2">
+                          <span className={r.status === "SENT" ? "text-gray-700" : r.status === "FAILED" ? "text-red-600" : "text-gray-400"}>{r.status.toLowerCase()}</span>
+                          {r.error && <span className="block text-[11px] text-gray-400 max-w-[220px] truncate" title={r.error}>{r.error}</span>}
+                        </td>
+                        <td className="px-3 py-2">
+                          {r.response === "CONFIRMED" ? <span className="text-emerald-700 font-semibold">Confirmed</span> : r.response === "RESCHEDULE" ? <span className="text-amber-700 font-semibold">Reschedule</span> : <span className="text-gray-300">—</span>}
+                          {r.response === "CONFIRMED" && dok32 && (
+                            <span className={`block text-[11px] ${dok32.changed ? "text-emerald-700" : "text-amber-700"}`} title={dok32.reason}>
+                              {dok32.changed ? "Dok32: Confirmed - W" : `Dok32 not changed: ${dok32.reason ?? ""}`}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -221,108 +312,8 @@ export default function AutomationsPage() {
   );
 }
 
-// One reminder (48h or 24h): its switch, Utility template, blanks and how it reads.
-function ReminderCard({ kind, label, settings, savedEnabled, templates, fields, disabled, saving, dirty, onChange, onToggle }: {
-  kind: ReminderKind;
-  label: string;
-  settings: ReminderKindSettings;
-  savedEnabled: boolean;
-  templates: AppointmentReminderPage["templates"];
-  fields: AppointmentReminderPage["fields"];
-  disabled: boolean;
-  saving: boolean;
-  dirty: boolean;
-  onChange: (patch: Partial<ReminderKindSettings>) => void;
-  onToggle: (on: boolean) => void;
-}) {
-  const template = templates.find((t) => t.id === settings.templateId) ?? null;
-  const need = template?.blanks ?? 0;
-  const ready = !!template && settings.blanks.length >= need && settings.blanks.slice(0, need).every(Boolean);
-  const sampleOf = (key: string) => fields.find((f) => f.key === key)?.sample ?? "—";
-  const filled = useMemo(
-    () => (template ? template.body.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => (settings.blanks[Number(n) - 1] ? sampleOf(settings.blanks[Number(n) - 1]) : `[{{${n}}} not set]`)) : ""),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [template, settings.blanks, fields],
-  );
-
-  return (
-    <div className={`rounded-2xl border p-4 space-y-4 ${savedEnabled ? "border-emerald-200 bg-emerald-50/30" : "border-gray-200"}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${savedEnabled ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-400"}`}>
-            <BellRing className="w-4 h-4" />
-          </span>
-          <div>
-            <p className="text-[14px] font-bold text-gray-900">{label}</p>
-            <p className="text-[12px] text-gray-500">{savedEnabled ? "On" : "Off"}{kind === "h24" ? " · skipped if they answered the 48-hour one" : ""}</p>
-          </div>
-        </div>
-        <Toggle
-          checked={savedEnabled}
-          onChange={onToggle}
-          disabled={saving || disabled || (!savedEnabled && (!ready || dirty))}
-          label={`${label} on`}
-        />
-      </div>
-      {!savedEnabled && (!ready || dirty) && <p className="-mt-2 text-[11.5px] text-amber-700">Choose the template and every blank, and save, before switching it on.</p>}
-
-      <label className="block">
-        <span className={labelCls}>Template (Utility)</span>
-        <select value={settings.templateId ?? ""} onChange={(e) => onChange({ templateId: e.target.value ? Number(e.target.value) : null, blanks: [] })} disabled={disabled} className={inputCls}>
-          <option value="">{disabled ? "Choose the line first" : "Choose…"}</option>
-          {templates.map((t) => <option key={t.id} value={t.id}>{t.name}{t.blanks ? ` · ${t.blanks} blanks` : ""}</option>)}
-        </select>
-        {!disabled && templates.length === 0 && <span className="block text-[11.5px] text-gray-400 mt-1">No approved Utility template on this line yet.</span>}
-      </label>
-
-      {template && need > 0 && (
-        <div>
-          <p className={labelCls}>What fills each blank</p>
-          <div className="rounded-xl border border-gray-200 divide-y divide-gray-100 bg-white">
-            {Array.from({ length: need }, (_, i) => (
-              <div key={i} className="flex items-center gap-2 px-3 py-1.5">
-                <span className="w-10 text-[12px] font-mono text-gray-500">{`{{${i + 1}}}`}</span>
-                <select
-                  value={settings.blanks[i] ?? ""}
-                  onChange={(e) => {
-                    const next = [...settings.blanks];
-                    while (next.length < need) next.push("");
-                    next[i] = e.target.value;
-                    onChange({ blanks: next });
-                  }}
-                  aria-label={`What fills {{${i + 1}}}`}
-                  className="flex-1 min-w-0 text-[12.5px] bg-white border border-gray-200 rounded-lg px-2 py-1 cursor-pointer"
-                >
-                  <option value="">Choose…</option>
-                  {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                </select>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {template && (
-        <div className="rounded-xl bg-[#EFEAE2] p-2.5">
-          <div className="bg-white rounded-lg shadow-sm px-3 py-2">
-            <p className="text-[12.5px] text-gray-800 whitespace-pre-wrap leading-snug max-h-48 overflow-y-auto" dir="auto">{filled}</p>
-            {template.footer && <p className="text-[11px] text-gray-400 mt-1">{template.footer}</p>}
-            {!!template.buttons?.length && (
-              <div className="mt-1.5 border-t border-gray-100 pt-1 space-y-0.5">
-                {template.buttons.map((b, i) => (
-                  <p key={i} className="text-center text-[12px] text-sky-600 font-medium">{b.title}</p>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// Try one reminder on one appointment: pick a day and the reminder, see who'd
-// get it and when, and send to one row.
+// Try the reminder on one appointment: pick a day and which send (48h / 24h),
+// see who'd get it and when, and send to one row.
 function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dirty: boolean; onSent: () => void }) {
   const toast = useToast();
   const [date, setDate] = useState(tomorrow);
@@ -331,7 +322,7 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
   const [loading, setLoading] = useState(false);
   const [single, setSingle] = useState<{ id: string; name: string; phone: string | null; time: string } | null>(null);
   const [sending, setSending] = useState(false);
-  const ready = !!page.settings[kind].templateId;
+  const ready = !!page.settings.templateId;
 
   async function look() {
     setLoading(true);
@@ -361,19 +352,19 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
   }
 
   return (
-    <SectionCard title="Try it on one appointment" description="See who would get a reminder for a day's appointments, and when — then send it to one row to test. Each appointment gets each reminder once at most.">
+    <SectionCard title="Try it on one appointment" description="See who would get the reminder for a day's appointments, and when — then send it to one row to test. Each appointment gets each send (48h, 24h) once at most.">
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className={labelCls}>Appointments on</span>
           <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="text-[13px] border border-gray-200 rounded-xl px-2.5 py-2 bg-white" />
         </label>
         <label className="block">
-          <span className={labelCls}>Reminder</span>
+          <span className={labelCls}>Send</span>
           <select value={kind} onChange={(e) => setKind(e.target.value as ReminderKind)} className="text-[13px] border border-gray-200 rounded-xl px-2.5 py-2 bg-white cursor-pointer">
             {page.kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
           </select>
         </label>
-        <button type="button" onClick={look} disabled={loading || !ready || dirty} className={secondaryBtnCls} title={dirty ? "Save first" : !ready ? "Choose this reminder's template first" : undefined}>
+        <button type="button" onClick={look} disabled={loading || !ready || dirty} className={secondaryBtnCls} title={dirty ? "Save first" : !ready ? "Choose the template first" : undefined}>
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Eye className="w-4 h-4" />} Who gets it?
         </button>
       </div>
@@ -390,7 +381,7 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
             <div className="mx-3.5 my-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 flex flex-wrap items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
               <span className="flex-1 min-w-[200px]">
-                Send the {page.kinds.find((k) => k.key === preview.kind)?.label.toLowerCase()} reminder now to <b dir="auto">{single.name || "this patient"}</b> ({single.phone}) for the {single.time} appointment on {preview.date}?
+                Send the reminder ({page.kinds.find((k) => k.key === preview.kind)?.label.toLowerCase()}) now to <b dir="auto">{single.name || "this patient"}</b> ({single.phone}) for the {single.time} appointment on {preview.date}?
               </span>
               <button type="button" onClick={send} disabled={sending} className={primaryBtnCls}>{sending && <Loader2 className="w-4 h-4 animate-spin" />} Send</button>
               <button type="button" onClick={() => setSingle(null)} disabled={sending} className={secondaryBtnCls}>Cancel</button>

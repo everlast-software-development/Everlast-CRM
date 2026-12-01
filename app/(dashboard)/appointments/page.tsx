@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, MessageSquare, RefreshCw, Search, Send } from "lucide-react";
 import { apiGetAppointments } from "@/lib/api";
+import { AppointmentSearch } from "@/components/AppointmentSearch";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { NoAccess } from "@/components/NoAccess";
 import { PageSpinner } from "@/components/ui/spinner";
@@ -56,6 +57,8 @@ export default function AppointmentsPage() {
   const [onlyMessages, setOnlyMessages] = useState(false);
   const [provider, setProvider] = useState("");
   const [search, setSearch] = useState("");
+  // The table shows 50 rows at a time (the Excel export has them all).
+  const [tablePage, setTablePage] = useState(1);
 
   useEffect(() => {
     if (!allowed) return;
@@ -77,11 +80,16 @@ export default function AppointmentsPage() {
       (!q || a.name.toLowerCase().includes(q) || (a.phone || "").includes(q.replace(/\s/g, "")) || (a.session || "").toLowerCase().includes(q)),
     );
   }, [day, group, onlyMessages, provider, search]);
+  const ROWS = 50;
+  const pageCount = Math.max(1, Math.ceil(shown.length / ROWS));
+  // A filter or another day can shrink the list: never past its last page.
+  const pageNow = Math.min(tablePage, pageCount);
+  const pageRows = shown.slice((pageNow - 1) * ROWS, pageNow * ROWS);
 
   if (!ready) return <PageSpinner />;
   if (!allowed) return <NoAccess what="appointments" />;
 
-  const go = (next: string) => { setLoading(true); setDate(next); };
+  const go = (next: string) => { setLoading(true); setDate(next); setTablePage(1); };
   const s = day?.summary;
   const confirmed = s?.byGroup.confirmed ?? 0;
   const waiting = (s?.byGroup.unconfirmed ?? 0) + (s?.byGroup.no_answer ?? 0);
@@ -133,6 +141,11 @@ export default function AppointmentsPage() {
             <Download className="w-4 h-4" /> Excel
           </button>
         </div>
+      </div>
+
+      {/* One person across all dates */}
+      <div className="mt-4">
+        <AppointmentSearch />
       </div>
 
       <p className="mt-4 text-[13px] font-semibold text-gray-700">{dayLabel(date)}</p>
@@ -191,10 +204,25 @@ export default function AppointmentsPage() {
               <tbody>
                 {shown.length === 0 ? (
                   <tr><td colSpan={9} className="px-3 py-10 text-center text-gray-400">{day.appointments.length ? "No appointments match these filters." : "No appointments on this day."}</td></tr>
-                ) : shown.map((a) => <Row key={a.id} a={a} />)}
+                ) : pageRows.map((a) => <Row key={a.id} a={a} />)}
               </tbody>
             </table>
           </div>
+
+          {pageCount > 1 && (
+            <div className="flex items-center justify-between text-[12.5px] text-gray-500">
+              <span>{(pageNow - 1) * ROWS + 1}–{Math.min(pageNow * ROWS, shown.length)} of {shown.length}</span>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => setTablePage(Math.max(1, pageNow - 1))} disabled={pageNow <= 1} aria-label="Previous page" className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2">Page {pageNow} of {pageCount}</span>
+                <button type="button" onClick={() => setTablePage(Math.min(pageCount, pageNow + 1))} disabled={pageNow >= pageCount} aria-label="Next page" className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
 
           <p className="text-[12px] text-gray-400">
             Read from Dok32 at {new Date(day.fetchedAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: TZ })} (Dubai). Staff keep changing statuses in Dok32 — refresh for the latest.
