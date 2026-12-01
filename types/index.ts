@@ -1766,6 +1766,8 @@ export interface ClinicAppointment {
   whyNot: string | null;
   customerId: number | null;
   conversationId: number | null;
+  /** The appointment reminder sent for it, if any. */
+  reminder?: { status: string; response: "CONFIRMED" | "RESCHEDULE" | null; at: string } | null;
 }
 export interface AppointmentsDay {
   /** YYYY-MM-DD, clinic time */
@@ -1831,4 +1833,50 @@ export interface CampaignExport {
     flowStatus: string | null;
     flowAnswers: string;
   }[];
+}
+
+// ── Automated messages: the appointment reminder (the API's utils/appointmentReminder.js) ──
+export interface AppointmentReminderSettings {
+  enabled: boolean;
+  /** test = only appointments whose phone is a staff test phone; live = every patient. */
+  mode: "test" | "live";
+  numberId: number | null;
+  templateId: number | null;
+  /** What fills each numbered blank: blanks[0] → {{1}}, … (field keys). */
+  blanks: string[];
+  /** Daily, Dubai time, for tomorrow's appointments. */
+  sendAt: string;
+  confirmReply: string;
+  rescheduleReply: string;
+  lastRunDay: string | null;
+}
+export interface AppointmentReminderRow {
+  id: number;
+  appointmentId: string;
+  appointmentAt: string;
+  customerId: number;
+  conversationId: number | null;
+  phone: string;
+  status: "SENDING" | "SENT" | "FAILED" | "SKIPPED";
+  error: string | null;
+  response: "CONFIRMED" | "RESCHEDULE" | null;
+  respondedAt: string | null;
+  details: { name?: string; treatment?: string; date?: string; time?: string; provider?: string; dok32Status?: string; values?: string[] } | null;
+  test: boolean;
+  createdAt: string;
+}
+export interface AppointmentReminderPage {
+  settings: AppointmentReminderSettings;
+  testPhones: string[];
+  fields: { key: string; label: string; sample: string }[];
+  templates: { id: number; name: string; language: string; body: string; footer: string | null; buttons: { type?: string; title: string }[] | null; wabaId: string; category: string; blanks: number }[];
+  lines: { id: number; label: string; displayPhoneNumber: string | null; wabaId: string }[];
+  stats: { sent: number; failed: number; skipped: number; confirmed: number; reschedule: number };
+  recent: AppointmentReminderRow[];
+}
+export interface AppointmentReminderPreview {
+  date: string;
+  mode: "test" | "live";
+  toSend: number;
+  rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null }[];
 }

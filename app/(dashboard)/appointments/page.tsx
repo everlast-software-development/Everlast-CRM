@@ -184,12 +184,13 @@ export default function AppointmentsPage() {
                   <th className="px-3 py-2.5 font-medium">Session</th>
                   <th className="px-3 py-2.5 font-medium">Dok32 status</th>
                   <th className="px-3 py-2.5 font-medium">Confirmation message</th>
+                  <th className="px-3 py-2.5 font-medium">Reminder</th>
                   <th className="px-3 py-2.5 font-medium sr-only">Chat</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.length === 0 ? (
-                  <tr><td colSpan={8} className="px-3 py-10 text-center text-gray-400">{day.appointments.length ? "No appointments match these filters." : "No appointments on this day."}</td></tr>
+                  <tr><td colSpan={9} className="px-3 py-10 text-center text-gray-400">{day.appointments.length ? "No appointments match these filters." : "No appointments on this day."}</td></tr>
                 ) : shown.map((a) => <Row key={a.id} a={a} />)}
               </tbody>
             </table>
@@ -230,6 +231,19 @@ function Row({ a }: { a: ClinicAppointment }) {
           <span className="inline-flex items-center gap-1 text-[12.5px] font-semibold text-teal-700"><Send className="w-3.5 h-3.5" /> Will be sent</span>
         ) : (
           <span className="text-[12.5px] text-gray-400">{a.whyNot}</span>
+        )}
+      </td>
+      <td className="px-3 py-2.5 whitespace-nowrap text-[12.5px]">
+        {!a.reminder ? (
+          <span className="text-gray-300">—</span>
+        ) : a.reminder.response === "CONFIRMED" ? (
+          <span className="font-semibold text-emerald-700">Confirmed by patient</span>
+        ) : a.reminder.response === "RESCHEDULE" ? (
+          <span className="font-semibold text-amber-700">Wants to reschedule</span>
+        ) : a.reminder.status === "SENT" ? (
+          <span className="text-gray-600">Sent, no answer yet</span>
+        ) : (
+          <span className="text-gray-400">{a.reminder.status === "FAILED" ? "Failed" : a.reminder.status === "SKIPPED" ? "Skipped (opted out)" : "Sending"}</span>
         )}
       </td>
       <td className="px-3 py-2.5 text-right">

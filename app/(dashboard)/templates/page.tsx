@@ -357,6 +357,11 @@ function TemplateCard({
           <div className="flex items-center gap-1 shrink-0 flex-wrap justify-end">
             <CategoryBadge category={template.category} />
             <TemplateStatusBadge status={template.approvalStatus} />
+            {(template as { usedBy?: string | null }).usedBy && (
+              <span title="Sent automatically: see Automated messages" className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                {(template as { usedBy?: string | null }).usedBy}
+              </span>
+            )}
             {needsSetup.length > 0 && (
               <span
                 title={`Can't be sent until you ${needsSetup.map((n) => SETUP_NEED_LABEL[n]).join(" and ")}`}

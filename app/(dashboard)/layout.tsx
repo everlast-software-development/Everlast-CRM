@@ -27,6 +27,7 @@ import {
   Wallet,
   MessagesSquare,
   CalendarDays,
+  BellRing,
 } from "lucide-react";
 import { getSocket, disconnectSocket } from "@/lib/socket";
 import { apiLogout, apiGetLineCounts, apiGetPendingApprovals, apiGetErrorSummary } from "@/lib/api";
@@ -321,6 +322,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
     // Supervisors' patient-care templates and saved replies (admins too).
     { href: "/patient-messages", icon: MessagesSquare, label: "Patient Messages", perm: can("template:write_utility") ? "template:write_utility" as const : "saved_reply:write" as const },
     { href: "/media-library", icon: Images,      label: "Media Library", perm: "media:write" as const },
+    // Messages the CRM sends by itself (the appointment reminder): admins.
+    { href: "/automations",   icon: BellRing,    label: "Automated messages", perm: "settings:write" as const },
     { href: "/number-health", icon: ShieldCheck, label: "Number Health", perm: "stats:read" as const },
     // What WhatsApp is costing per line this month: admins and directors.
     { href: "/spending",     icon: Wallet,      label: "Spending",      perm: "stats:spend" as const },

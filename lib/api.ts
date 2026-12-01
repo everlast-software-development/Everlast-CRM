@@ -259,10 +259,6 @@ export function apiMarkRead(conversationId: string) {
   );
 }
 
-export function apiDeleteMessage(messageId: string | number) {
-  return apiFetch<{ success: boolean }>(`/api/messages/${messageId}`, { method: "DELETE" });
-}
-
 export function apiGetCustomer(id: string) {
   return apiFetch<{ success: boolean; data: Customer }>(`/api/customers/${id}`);
 }
@@ -1240,6 +1236,22 @@ export function apiGetCampaignsReport(params: ReportQuery) {
 }
 
 /** The Marketing dashboard: campaign funnel, flows, audience, line health, what needs attention. */
+/** Automated messages: the appointment reminder's settings, templates and recent sends. */
+export function apiGetAppointmentReminder() {
+  return apiFetch<{ success: boolean; data: import("@/types").AppointmentReminderPage }>("/api/automations/appointment-reminder", {}, { numberScoped: false });
+}
+export function apiSaveAppointmentReminder(body: Partial<import("@/types").AppointmentReminderSettings>) {
+  return apiFetch<{ success: boolean; data: import("@/types").AppointmentReminderSettings }>("/api/automations/appointment-reminder", { method: "PUT", body: JSON.stringify(body) }, { numberScoped: false });
+}
+/** Who would get tomorrow's reminder. Sends nothing. */
+export function apiPreviewAppointmentReminder(date?: string) {
+  return apiFetch<{ success: boolean; data: import("@/types").AppointmentReminderPreview }>("/api/automations/appointment-reminder/preview", { method: "POST", body: JSON.stringify(date ? { date } : {}) }, { numberScoped: false });
+}
+/** Send now: a day's reminders (respects test mode), or one chosen appointment. Never twice per appointment. */
+export function apiRunAppointmentReminder(body: { date?: string; appointmentId?: string } = {}) {
+  return apiFetch<{ success: boolean; data: { date: string; mode: string; sent: number; failed: number; skipped: number; considered: number } }>("/api/automations/appointment-reminder/run", { method: "POST", body: JSON.stringify(body) }, { numberScoped: false });
+}
+
 /** The clinic's appointments on one day from Dok32 ("2026-11-27"; omitted = today). */
 export function apiGetAppointments(date?: string) {
   return apiFetch<{ success: boolean; data: import("@/types").AppointmentsDay }>(
