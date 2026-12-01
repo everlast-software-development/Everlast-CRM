@@ -20,6 +20,7 @@ import {
   Phone,
   ChevronDown,
   Trash2,
+  Pencil,
   Loader2,
   PanelRight,
   ShieldOff,
@@ -28,7 +29,7 @@ import {
   MapPin,
   AlertTriangle,
 } from "lucide-react";
-import { isUnsupportedMessage, parseLocationMessage, UNSUPPORTED_LABEL } from "@/lib/specialMessages";
+import { isUnsupportedMessage, messageChangeKind, MESSAGE_CHANGE_HINT, MESSAGE_CHANGE_LABEL, parseLocationMessage, UNSUPPORTED_LABEL } from "@/lib/specialMessages";
 import {
   useMessages,
   emitTypingStart,
@@ -168,7 +169,11 @@ const FILL_IN_PLACEHOLDER: Record<string, string> = {
 // replies to a campaign quote the template, and that is the message a reader
 // most needs to recognise.
 function messagePreview(m: { messageType: string; content: string }): string {
-  if (m.messageType === "TEXT") return isUnsupportedMessage(m.content) ? UNSUPPORTED_LABEL : m.content;
+  if (m.messageType === "TEXT") {
+    const change = messageChangeKind(m.content);
+    if (change) return MESSAGE_CHANGE_LABEL[change];
+    return isUnsupportedMessage(m.content) ? UNSUPPORTED_LABEL : m.content;
+  }
   if (m.messageType === "TEMPLATE" || m.messageType === "INTERACTIVE") {
     const tpl = parseTemplateContent(m.content);
     if (tpl?.body) return tpl.body;
@@ -604,6 +609,20 @@ function MessageContent({ msg, isAgent }: { msg: Message; isAgent: boolean }) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={directSrc} alt="sticker" className="w-40 h-40 object-contain" />
+    );
+  }
+
+  // The patient edited or deleted an earlier message: a note, not missing content.
+  const change = messageChangeKind(msg.content);
+  if (change) {
+    return (
+      <div className="flex items-start gap-2 max-w-[280px]">
+        {change === "edit" ? <Pencil className="w-4 h-4 mt-0.5 shrink-0 text-gray-400" /> : <Trash2 className="w-4 h-4 mt-0.5 shrink-0 text-gray-400" />}
+        <div className="text-[13px] leading-snug">
+          <p className="font-semibold text-[#1F2A24]">{MESSAGE_CHANGE_LABEL[change]}</p>
+          <p className="text-gray-500 mt-0.5">{MESSAGE_CHANGE_HINT[change]}</p>
+        </div>
+      </div>
     );
   }
 
