@@ -10,19 +10,6 @@ export function isUnsupportedMessage(content: string | null | undefined): boolea
 
 export const UNSUPPORTED_LABEL = "Unsupported message";
 
-// The patient edited ("[unsupported: edit]") or deleted ("[unsupported: revoke]")
-// one of their earlier messages. Not missing content: a note about a change.
-export function messageChangeKind(content: string | null | undefined): "edit" | "revoke" | null {
-  if (content === "[unsupported: edit]") return "edit";
-  if (content === "[unsupported: revoke]") return "revoke";
-  return null;
-}
-export const MESSAGE_CHANGE_LABEL = { edit: "Patient edited a message", revoke: "Patient deleted a message" } as const;
-export const MESSAGE_CHANGE_HINT = {
-  edit: "WhatsApp doesn't share the new wording with business apps, so the original stays as it was. If it matters, ask them what they changed.",
-  revoke: "They deleted it on their phone. The original stays here in the CRM.",
-} as const;
-
 // "📍 Name\nAddress\nhttps://www.google.com/maps?q=lat,lng"
 const MAPS_LINE_RE = /^https:\/\/www\.google\.com\/maps\?q=-?[\d.]+,-?[\d.]+$/;
 export function parseLocationMessage(

@@ -30,7 +30,7 @@ import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/spinner";
 import { activeOutcome } from "@/lib/chatOutcome";
-import { isUnsupportedMessage, messageChangeKind, MESSAGE_CHANGE_LABEL, parseLocationMessage, UNSUPPORTED_LABEL } from "@/lib/specialMessages";
+import { isUnsupportedMessage, parseLocationMessage, UNSUPPORTED_LABEL } from "@/lib/specialMessages";
 import { NumberChip, OutcomeChip, StatusChip, WaitChip } from "./chips";
 import {
   WAIT_WARN_MINUTES,
@@ -126,15 +126,6 @@ function BubbleBody({ m }: { m: Message }) {
     );
   }
   if (!m.content) return <span className="text-[13px] italic text-gray-400">[{type.toLowerCase()}]</span>;
-  const change = messageChangeKind(m.content);
-  if (change) {
-    return (
-      <span className="text-[13px] italic text-gray-500">
-        {change === "edit" ? "✏️" : "🗑"} {MESSAGE_CHANGE_LABEL[change]}
-        {change === "edit" && " (WhatsApp doesn't share the new wording)"}
-      </span>
-    );
-  }
   if (isUnsupportedMessage(m.content)) {
     return <span className="text-[13px] italic text-gray-500">⚠️ {UNSUPPORTED_LABEL} (WhatsApp didn&apos;t share it)</span>;
   }
