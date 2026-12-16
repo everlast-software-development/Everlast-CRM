@@ -5,6 +5,7 @@
 // carries each referenced template's NAME too; import looks the template up by
 // name in the current account and clears it when there is no match.
 import type { FlowGraph, Template } from "@/types";
+import { repairGraph, type RepairReport } from "@/lib/flowRepair";
 
 const KIND = "everlast-flow";
 
@@ -15,6 +16,8 @@ export interface FlowFile {
   name: string;
   description: string | null;
   graph: FlowGraph;
+  /** What the import had to fix (a generated file); absent for nothing. */
+  repaired?: Omit<RepairReport, "graph">;
 }
 
 type FlowLike = { name: string; description: string | null; graph: FlowGraph };
@@ -33,7 +36,7 @@ export function flowFileText(flow: FlowLike, templates: Template[]): string {
   return JSON.stringify(file, null, 2);
 }
 
-/** A flow file's text, or null when the text is anything else (no error). */
+/** A flow file's text (repaired if generated), or null when the text is anything else (no error). */
 export function readFlowFile(text: string): FlowFile | null {
   try {
     return parseFlowFile(text);
@@ -63,17 +66,25 @@ export function parseFlowFile(text: string): FlowFile {
   } catch {
     throw new FlowFileError("That file isn't a flow export (it isn't valid JSON).");
   }
-  const f = data as Partial<FlowFile>;
-  if (f?.kind !== KIND || !f.graph || !Array.isArray(f.graph.nodes) || !Array.isArray(f.graph.edges)) {
-    throw new FlowFileError("That file isn't a flow export from Everlast CRM.");
+  // An export, or a flow written elsewhere (an AI, by hand): the graph may sit
+  // at the top level or under "graph" / "flow", and its steps under "steps".
+  const top = (data && typeof data === "object" && !Array.isArray(data) ? data : {}) as Record<string, unknown>;
+  const wrapped = (top.flow && typeof top.flow === "object" ? top.flow : top) as Record<string, unknown>;
+  const rawGraph = (wrapped.graph && typeof wrapped.graph === "object" ? wrapped.graph : wrapped) as Record<string, unknown>;
+  const steps = rawGraph.nodes ?? rawGraph.steps;
+  if (!Array.isArray(steps) || !steps.length) {
+    throw new FlowFileError("That file isn't a flow — it has no steps (\"nodes\").");
   }
+  const { graph, ...report } = repairGraph(rawGraph);
+  const changed = report.fixedLines || report.droppedLines || report.laidOut || report.addedStart;
   return {
     kind: KIND,
     v: 1,
-    exportedAt: String(f.exportedAt || ""),
-    name: String(f.name || "Imported flow").trim() || "Imported flow",
-    description: f.description ? String(f.description) : null,
-    graph: f.graph,
+    exportedAt: String(wrapped.exportedAt || top.exportedAt || ""),
+    name: String(wrapped.name || top.name || "Imported flow").trim() || "Imported flow",
+    description: wrapped.description || top.description ? String(wrapped.description || top.description) : null,
+    graph,
+    ...(changed ? { repaired: report } : {}),
   };
 }
 

@@ -1866,6 +1866,8 @@ export interface AppointmentReminderRow {
   conversationId: number | null;
   phone: string;
   status: "SENDING" | "SENT" | "FAILED" | "SKIPPED";
+  /** What Meta last reported (the reminder isn't saved in a chat). */
+  deliveryStatus?: "SENT" | "DELIVERED" | "READ" | "FAILED" | null;
   error: string | null;
   response: "CONFIRMED" | "RESCHEDULE" | null;
   respondedAt: string | null;

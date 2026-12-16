@@ -87,7 +87,18 @@ export default function FlowsPage() {
       const parsed = parseFlowFile(text);
       const templates = await apiGetTemplates().catch(() => ({ data: [] }));
       const { graph, missing } = relinkTemplates(parsed.graph, templates.data);
-      const note = missing.length ? ` Pick the template again for: ${missing.join(", ")}.` : "";
+      const r = parsed.repaired;
+      const fixes = r
+        ? [
+            r.fixedLines ? `connected ${r.fixedLines} line${r.fixedLines > 1 ? "s" : ""}` : "",
+            r.addedStart ? "added the Start step" : "",
+            r.laidOut ? "arranged the steps" : "",
+            r.droppedLines ? `skipped ${r.droppedLines} line${r.droppedLines > 1 ? "s" : ""} that pointed nowhere` : "",
+          ].filter(Boolean)
+        : [];
+      const note =
+        (fixes.length ? ` Fixed while importing: ${fixes.join(", ")}.` : "") +
+        (missing.length ? ` Pick the template again for: ${missing.join(", ")}.` : "");
 
       const problems = validateFlow(graph);
       if (!problems.length) {

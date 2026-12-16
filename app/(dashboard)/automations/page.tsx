@@ -288,7 +288,9 @@ export default function AutomationsPage() {
                         </td>
                         <td className="px-3 py-2 text-gray-600">{[r.details?.treatment, r.details?.date, r.details?.time].filter(Boolean).join(" · ")}</td>
                         <td className="px-3 py-2">
-                          <span className={r.status === "SENT" ? "text-gray-700" : r.status === "FAILED" ? "text-red-600" : "text-gray-400"}>{r.status.toLowerCase()}</span>
+                          <span className={r.status === "SENT" ? "text-gray-700" : r.status === "FAILED" ? "text-red-600" : "text-gray-400"}>
+                            {r.status === "SENT" && r.deliveryStatus && r.deliveryStatus !== "SENT" ? r.deliveryStatus.toLowerCase() : r.status.toLowerCase()}
+                          </span>
                           {r.error && <span className="block text-[11px] text-gray-400 max-w-[220px] truncate" title={r.error}>{r.error}</span>}
                         </td>
                         <td className="px-3 py-2">
