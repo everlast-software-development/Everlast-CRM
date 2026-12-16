@@ -103,7 +103,8 @@ export function outputsOf(type: FlowNodeType, data: FlowNodeData): [string, stri
           .filter((b) => b.type !== "URL")
           .map((b): [string, string] => [`card:${c.id}:${b.id}`, `${flowCardLabel(c, i)} · ${b.title || "Button"}`]),
       );
-      return taps.length ? taps : [["next", "Then"]];
+      // "Then": sent right after the cards; their buttons still work later.
+      return [...taps, ["next", taps.length ? "Then (right after the cards)" : "Then"]];
     }
     case "question":
       return [["next", "After a valid answer"]];

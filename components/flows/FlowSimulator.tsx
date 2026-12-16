@@ -185,8 +185,10 @@ export function FlowSimulator({
             links: c.buttons.filter((b) => b.type === "URL").map((b) => ({ title: b.title, url: b.url })),
           }));
           out.push({ kind: "bot", nodeId: n.id, text: say(d.text), cards });
-          if (cards.some((c) => c.taps.length)) return { kind: "carousel", nodeId: n.id };
-          id = next(n.id, "next");
+          // "Then" goes on right away; the cards stay tappable above.
+          const then = next(n.id, "next");
+          if (!then && cards.some((c) => c.taps.length)) return { kind: "carousel", nodeId: n.id };
+          id = then;
           break;
         }
         case "question":
