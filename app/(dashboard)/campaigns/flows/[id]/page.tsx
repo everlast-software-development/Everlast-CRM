@@ -370,6 +370,24 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  // The message limit saves on its own when the box loses focus (or Enter).
+  const [limitText, setLimitText] = useState<string | null>(null);
+  const shownLimit = limitText ?? (flow?.messageLimit ? String(flow.messageLimit) : "");
+  const saveLimit = async () => {
+    if (!flow || limitText === null) return;
+    const n = Math.floor(Number(limitText));
+    const next = limitText.trim() === "" || !Number.isFinite(n) || n < 1 ? null : Math.min(n, 500);
+    setLimitText(null);
+    if (next === (flow.messageLimit ?? null)) return;
+    try {
+      const res = await apiUpdateFlow(flow.id, { messageLimit: next });
+      setFlow((f) => (f ? { ...f, messageLimit: res.data.messageLimit ?? null, updatedAt: res.data.updatedAt } : f));
+      success(next ? `After ${next} patient messages, the flow hands the chat to the team` : "No message limit");
+    } catch (err) {
+      error(err instanceof Error ? err.message : "Couldn't update the flow");
+    }
+  };
+
   // "Forgiving buttons" saves on its own, like the on/off switch.
   const [savingForgiving, setSavingForgiving] = useState(false);
   const toggleForgiving = async () => {
@@ -482,6 +500,26 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
               />
               Forgiving buttons
             </label>
+            <label
+              title={"After this many messages from the patient (taps and typed text, counted from when the campaign reached them), the flow goes to its Contact us (Hand to agent) step and the team takes over. Leave empty for no limit."}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold select-none ${flow.messageLimit ? "border-brand/30 bg-brand-100 text-brand-fg" : "border-gray-200 bg-gray-50 text-gray-500"}`}
+            >
+              Hand to team after
+              <input
+                type="number"
+                min={1}
+                max={500}
+                inputMode="numeric"
+                value={shownLimit}
+                placeholder="—"
+                disabled={!canWrite}
+                onChange={(e) => setLimitText(e.target.value)}
+                onBlur={saveLimit}
+                onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
+                className="w-12 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 text-[12px] text-gray-800 text-center focus:outline-none focus:border-brand"
+              />
+              messages
+            </label>
           </div>
         )}
 
@@ -507,7 +545,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
             type="button"
             onClick={() => {
               const g = builder.current?.snapshot() ?? graph;
-              downloadFlowFile({ name: name.trim() || "Flow", description: description.trim() || null, forgiving: flow?.forgiving === true, graph: g }, templates);
+              downloadFlowFile({ name: name.trim() || "Flow", description: description.trim() || null, forgiving: flow?.forgiving === true, messageLimit: flow?.messageLimit ?? null, graph: g }, templates);
             }}
             title="Export this flow (.flow.json) — import it on another environment or keep it as a backup"
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50"

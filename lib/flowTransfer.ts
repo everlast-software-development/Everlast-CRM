@@ -17,12 +17,14 @@ export interface FlowFile {
   description: string | null;
   /** The flow's "Forgiving buttons" setting; absent in older files (= off). */
   forgiving?: boolean;
+  /** Hand to the team after this many patient messages; absent = no limit. */
+  messageLimit?: number;
   graph: FlowGraph;
   /** What the import had to fix (a generated file); absent for nothing. */
   repaired?: Omit<RepairReport, "graph">;
 }
 
-type FlowLike = { name: string; description: string | null; forgiving?: boolean; graph: FlowGraph };
+type FlowLike = { name: string; description: string | null; forgiving?: boolean; messageLimit?: number | null; graph: FlowGraph };
 
 /** The flow as file text — what Export downloads and Copy flow puts on the clipboard. */
 export function flowFileText(flow: FlowLike, templates: Template[]): string {
@@ -34,7 +36,7 @@ export function flowFileText(flow: FlowLike, templates: Template[]): string {
       return typeof id === "number" && nameOf.has(id) ? { ...n, data: { ...n.data, templateName: nameOf.get(id) } } : n;
     }),
   };
-  const file: FlowFile = { kind: KIND, v: 1, exportedAt: new Date().toISOString(), name: flow.name, description: flow.description, ...(flow.forgiving ? { forgiving: true } : {}), graph };
+  const file: FlowFile = { kind: KIND, v: 1, exportedAt: new Date().toISOString(), name: flow.name, description: flow.description, ...(flow.forgiving ? { forgiving: true } : {}), ...(flow.messageLimit ? { messageLimit: flow.messageLimit } : {}), graph };
   return JSON.stringify(file, null, 2);
 }
 
@@ -86,6 +88,7 @@ export function parseFlowFile(text: string): FlowFile {
     name: String(wrapped.name || top.name || "Imported flow").trim() || "Imported flow",
     description: wrapped.description || top.description ? String(wrapped.description || top.description) : null,
     ...(wrapped.forgiving === true || top.forgiving === true ? { forgiving: true } : {}),
+    ...(Number(wrapped.messageLimit || top.messageLimit) >= 1 ? { messageLimit: Math.floor(Number(wrapped.messageLimit || top.messageLimit)) } : {}),
     graph,
     ...(changed ? { repaired: report } : {}),
   };

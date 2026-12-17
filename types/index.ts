@@ -881,6 +881,8 @@ export interface FlowSummary {
   isActive: boolean;
   /** Old buttons keep working after a hand-off (patients browse while they wait). */
   forgiving?: boolean;
+  /** Hand to the team after this many patient messages; null = no limit. */
+  messageLimit?: number | null;
   createdAt: string;
   updatedAt: string;
   createdBy?: { id: number; name: string | null; username: string };

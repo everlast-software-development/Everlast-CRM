@@ -105,7 +105,7 @@ export default function FlowsPage() {
         for (let n = 0; n < 10; n++) {
           const name = n === 0 ? parsed.name : `${parsed.name} (imported${n > 1 ? ` ${n}` : ""})`;
           try {
-            const res = await apiCreateFlow({ name, description: parsed.description, forgiving: parsed.forgiving === true, graph, isActive: false });
+            const res = await apiCreateFlow({ name, description: parsed.description, forgiving: parsed.forgiving === true, messageLimit: parsed.messageLimit ?? null, graph, isActive: false });
             success(`Imported as “${name}” — it's off until you turn it on.${note}`);
             router.push(`/campaigns/flows/${res.data.id}`);
             return;
