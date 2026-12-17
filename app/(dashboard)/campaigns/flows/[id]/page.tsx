@@ -381,8 +381,8 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
       const res = await apiUpdateFlow(flow.id, { forgiving: next });
       setFlow((f) => (f ? { ...f, forgiving: res.data.forgiving, updatedAt: res.data.updatedAt } : f));
       success(next
-        ? "Forgiving buttons on — patients can keep browsing after asking for the team"
-        : "Forgiving buttons off — after a hand-off the bot waits until the chat is resolved");
+        ? "Forgiving buttons on — every button keeps working"
+        : "Forgiving buttons off — old buttons rest for 24h after a hand-off");
     } catch (err) {
       setFlow((f) => (f ? { ...f, forgiving: !next } : f));
       error(err instanceof Error ? err.message : "Couldn't update the flow");
@@ -470,7 +470,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
               {flow.isActive ? "On" : "Off"}
             </button>
             <label
-              title={"On: every button the flow sent keeps working, even after the chat is handed to the team — the patient can go back and keep browsing while they wait.\nOff: once the chat is handed to the team, the bot ignores buttons until the chat is resolved (or 24 hours pass with no reply from the team)."}
+              title={"On: every button the flow sent keeps working and the flow carries on — even after the chat is handed to the team.\nOff: right after a hand-off, old buttons rest for 24 hours so the bot doesn't talk over the team.\nThe campaign's own button always starts the flow."}
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold select-none ${savingForgiving ? "cursor-progress" : canWrite ? "cursor-pointer" : ""} ${flow.forgiving ? "border-brand/30 bg-brand-100 text-brand-fg" : "border-gray-200 bg-gray-50 text-gray-500"}`}
             >
               <input
