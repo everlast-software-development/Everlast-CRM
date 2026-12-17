@@ -37,6 +37,13 @@ interface Handoff {
   at: string;
 }
 
+/** Whose chat it is, for the alert. */
+function ownerLabel(h: Handoff, meId: number | undefined): string {
+  if (!h.agentId) return "Waiting in Unassigned";
+  if (meId && h.agentId === meId) return "Assigned to you";
+  return `Assigned to ${h.agentUsername || "a teammate"}`;
+}
+
 /** The alert's headline. */
 function handoffTitle(h: Handoff): string {
   return `${who(h)} wants to talk to an agent`;
@@ -142,13 +149,16 @@ export default function HandoffNotifier() {
     const canNotify = () => typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted";
 
     const onHandoff = (h: Handoff) => {
-      // Assigned to someone else: that person gets it, not the whole team.
-      if (h.agentId && me && h.agentId !== me.id) return;
+      // Everyone who can reply on the line hears it, even when the chat
+      // already has an owner — the card says whose it is.
       push({ kind: "handoff", key: `handoff-${h.conversationId}`, at: h.at, h });
       chime();
       if (canNotify()) {
         const n = new Notification(handoffTitle(h), {
-          body: h.flowName === "AI assistant" ? h.interest || "The AI handed this customer to the team" : h.interest ? `Interested in: ${h.interest}` : `From the "${h.flowName}" flow`,
+          body: [
+            h.flowName === "AI assistant" ? h.interest || "The AI handed this customer to the team" : h.interest ? `Interested in: ${h.interest}` : `From the "${h.flowName}" flow`,
+            ownerLabel(h, me?.id),
+          ].join(" · "),
           tag: `handoff-${h.conversationId}`,
         });
         n.onclick = () => { window.focus(); openHandoff(h); n.close(); };
@@ -223,7 +233,7 @@ export default function HandoffNotifier() {
                     <p className="text-[12px] text-gray-600 mt-0.5">Interested in: <span className="font-semibold">{h.interest}</span></p>
                   ))}
                   <p className="text-[11px] text-gray-400 mt-0.5">
-                    {h.agentUsername ? `Assigned to you · ` : "Waiting in Unassigned · "}
+                    {ownerLabel(h, me?.id)} · 
                     {h.flowName} · {fmtTime(h.at)}
                     {otherLine && <span className="font-semibold text-amber-700"> · {lineLabel(h.whatsappNumberId)}</span>}
                   </p>
