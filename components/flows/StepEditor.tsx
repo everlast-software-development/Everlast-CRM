@@ -159,7 +159,7 @@ export function StepEditor({ type, data, problems, onChange, onDelete, templates
   );
 
   return (
-    <fieldset disabled={readOnly} className="flex flex-col h-full min-h-0">
+    <fieldset disabled={readOnly} className="flex flex-col h-full min-h-0 min-w-0 w-full">
       <div className="px-5 py-4 border-b border-gray-100">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full" style={{ background: meta.color }} />
@@ -182,7 +182,7 @@ export function StepEditor({ type, data, problems, onChange, onDelete, templates
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+      <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-4 space-y-5">
         {type === "trigger" && (
           <>
             <Field label="Copy buttons from a template">

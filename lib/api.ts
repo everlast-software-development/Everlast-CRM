@@ -856,6 +856,7 @@ type FlowWrite = {
   name?: string;
   description?: string | null;
   isActive?: boolean;
+  forgiving?: boolean;
   graph?: import("@/types").FlowGraph;
   // The version the editor loaded; a graph save based on an older one is refused (409 FLOW_CHANGED).
   baseUpdatedAt?: string;

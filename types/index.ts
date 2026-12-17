@@ -388,6 +388,8 @@ export interface MediaAsset {
   filename: string | null;
   createdAt: string;
   usageCount: number;
+  /** Active flows whose steps show this file (deleting it is refused). */
+  usedInFlows?: { id: number; name: string }[];
 }
 
 export interface MediaAssetListResponse {
@@ -877,6 +879,8 @@ export interface FlowSummary {
   name: string;
   description: string | null;
   isActive: boolean;
+  /** Old buttons keep working after a hand-off (patients browse while they wait). */
+  forgiving?: boolean;
   createdAt: string;
   updatedAt: string;
   createdBy?: { id: number; name: string | null; username: string };

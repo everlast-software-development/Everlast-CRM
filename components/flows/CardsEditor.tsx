@@ -39,7 +39,7 @@ function withLayout(card: FlowCard, layout: Layout, template?: FlowCard): FlowCa
   };
 }
 
-const inputCls = "w-full border border-gray-200 rounded-lg px-2.5 py-1.5 text-[13px] text-gray-800 outline-none focus:border-brand bg-white";
+const inputCls = "w-full min-w-0 border border-gray-200 rounded-lg px-2.5 py-1.5 text-[13px] text-gray-800 outline-none focus:border-brand bg-white";
 
 // Every change is "change the current cards", applied to the latest list —
 // never a whole list captured earlier. An upload that finishes after more cards

@@ -370,6 +370,27 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
     }
   };
 
+  // "Forgiving buttons" saves on its own, like the on/off switch.
+  const [savingForgiving, setSavingForgiving] = useState(false);
+  const toggleForgiving = async () => {
+    if (!flow || savingForgiving) return;
+    const next = !flow.forgiving;
+    setSavingForgiving(true);
+    setFlow((f) => (f ? { ...f, forgiving: next } : f));
+    try {
+      const res = await apiUpdateFlow(flow.id, { forgiving: next });
+      setFlow((f) => (f ? { ...f, forgiving: res.data.forgiving, updatedAt: res.data.updatedAt } : f));
+      success(next
+        ? "Forgiving buttons on — patients can keep browsing after asking for the team"
+        : "Forgiving buttons off — after a hand-off the bot waits until the chat is resolved");
+    } catch (err) {
+      setFlow((f) => (f ? { ...f, forgiving: !next } : f));
+      error(err instanceof Error ? err.message : "Couldn't update the flow");
+    } finally {
+      setSavingForgiving(false);
+    }
+  };
+
   // "Duplicate it to make changes": a new flow with this one's saved steps.
   // The server picks a free "X (copy)" / "X (copy 2)" name.
   const duplicate = async () => {
@@ -448,6 +469,19 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
               </span>
               {flow.isActive ? "On" : "Off"}
             </button>
+            <label
+              title={"On: every button the flow sent keeps working, even after the chat is handed to the team — the patient can go back and keep browsing while they wait.\nOff: once the chat is handed to the team, the bot ignores buttons until the chat is resolved (or 24 hours pass with no reply from the team)."}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold select-none ${savingForgiving ? "cursor-progress" : canWrite ? "cursor-pointer" : ""} ${flow.forgiving ? "border-brand/30 bg-brand-100 text-brand-fg" : "border-gray-200 bg-gray-50 text-gray-500"}`}
+            >
+              <input
+                type="checkbox"
+                checked={flow.forgiving === true}
+                disabled={!canWrite || savingForgiving}
+                onChange={toggleForgiving}
+                className="w-3.5 h-3.5 accent-[var(--color-brand)]"
+              />
+              Forgiving buttons
+            </label>
           </div>
         )}
 
@@ -473,7 +507,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
             type="button"
             onClick={() => {
               const g = builder.current?.snapshot() ?? graph;
-              downloadFlowFile({ name: name.trim() || "Flow", description: description.trim() || null, graph: g }, templates);
+              downloadFlowFile({ name: name.trim() || "Flow", description: description.trim() || null, forgiving: flow?.forgiving === true, graph: g }, templates);
             }}
             title="Export this flow (.flow.json) — import it on another environment or keep it as a backup"
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-[13px] font-semibold text-gray-600 hover:bg-gray-50"

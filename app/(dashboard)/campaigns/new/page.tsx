@@ -382,7 +382,7 @@ function Step2({
   selectedIds,
   onToggle,
   onToggleAll,
-  customers,
+  customers: loadedCustomers,
   convMap,
   loading,
   template,
@@ -419,6 +419,25 @@ function Step2({
   const [pickingSegmentId, setPickingSegmentId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [tagFilter, setTagFilter] = useState("All");
+  // Only the newest 5,000 contacts are loaded up front, so a search also asks
+  // the server: anyone older (or typed as "+20 …" / "01…") still turns up.
+  const [found, setFound] = useState<Customer[]>([]);
+  useEffect(() => {
+    const q = search.trim();
+    if (q.length < 3) { setFound([]); return; }
+    let cancelled = false;
+    const t = setTimeout(() => {
+      apiGetCustomers(1, 100, q)
+        .then((res) => { if (!cancelled) setFound(res.data); })
+        .catch(() => {});
+    }, 300);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [search]);
+  const customers = useMemo(() => {
+    if (found.length === 0) return loadedCustomers;
+    const have = new Set(loadedCustomers.map((c) => c.id));
+    return [...loadedCustomers, ...found.filter((c) => !have.has(c.id))];
+  }, [loadedCustomers, found]);
   const [lists, setLists] = useState<ContactList[]>([]);
   const [loadingLists, setLoadingLists] = useState(true);
   const [loadingListId, setLoadingListId] = useState<number | null>(null);
@@ -496,8 +515,10 @@ function Step2({
 
   const now = Date.now();
   const filtered = customers.filter((c) => {
-    const q = search.toLowerCase();
-    if (q && !c.name?.toLowerCase().includes(q) && !c.phone.includes(q)) return false;
+    const q = search.trim().toLowerCase();
+    const digits = q.replace(/\D/g, "").replace(/^0+/, "");
+    const phoneHit = c.phone.includes(q) || (digits.length >= 6 && c.phone.includes(digits));
+    if (q && !c.name?.toLowerCase().includes(q) && !phoneHit) return false;
     if (tagFilter === "All") return true;
     if (tagFilter === "Lapsed 60d+") {
       const conv = convMap.get(c.id ?? 0);

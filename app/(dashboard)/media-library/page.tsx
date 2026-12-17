@@ -346,6 +346,11 @@ export default function MediaLibraryPage() {
                   ? `Used in ${selectedAsset.usageCount} template${selectedAsset.usageCount !== 1 ? "s" : ""}.`
                   : "Not used in any template yet."}
               </p>
+              {(selectedAsset.usedInFlows?.length ?? 0) > 0 && (
+                <p className="text-[12px] text-amber-600 mt-1">
+                  Used in flow{selectedAsset.usedInFlows!.length !== 1 ? "s" : ""}: {selectedAsset.usedInFlows!.map((f) => f.name).join(", ")}. Swap it there before deleting.
+                </p>
+              )}
             </div>
 
             <button
@@ -371,9 +376,11 @@ export default function MediaLibraryPage() {
               <div>
                 <h3 className="text-[15px] font-bold text-gray-900">Delete this file?</h3>
                 <p className="text-[12px] text-gray-400 mt-0.5">
-                  {deleteTarget.usageCount > 0
-                    ? `Used in ${deleteTarget.usageCount} template${deleteTarget.usageCount !== 1 ? "s" : ""} — they'll keep showing it until edited.`
-                    : "Templates already using this URL will keep showing it until edited."}
+                  {(deleteTarget.usedInFlows?.length ?? 0) > 0
+                    ? `Still used in ${deleteTarget.usedInFlows!.map((f) => f.name).join(", ")} — swap it in the flow first, or patients get a broken image.`
+                    : deleteTarget.usageCount > 0
+                      ? `Used in ${deleteTarget.usageCount} template${deleteTarget.usageCount !== 1 ? "s" : ""}. The file is removed for good, so new sends with it will fail.`
+                      : "The file is removed for good. Anything still linking to it will fail to send."}
                 </p>
               </div>
             </div>

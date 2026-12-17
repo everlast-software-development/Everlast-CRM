@@ -837,7 +837,7 @@ export function FlowBuilder({ initialGraph, templates, agents, readOnly, serverE
       </div>
 
       {/* Step editor */}
-      <aside className="w-[340px] shrink-0 border-l border-gray-100 bg-white flex flex-col min-h-0">
+      <aside className="w-[340px] shrink-0 border-l border-gray-100 bg-white flex flex-col min-h-0 min-w-0 overflow-hidden">
         {testing ? (
           <FlowSimulator graph={snapshot()} templates={templates} onClose={() => { setTesting(false); setActiveNodeId(null); }} onActiveNode={setActiveNodeId} />
         ) : selected ? (
