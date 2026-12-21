@@ -918,7 +918,7 @@ export interface FlowRun {
   lastError: string | null;
   startedAt: string;
   completedAt: string | null;
-  customer: { id: number; name: string | null; phone: string };
+  customer: { id: number; name: string | null; phone: string; chartNumber?: string | null };
   campaign: { id: number; name: string } | null;
 }
 
@@ -1828,6 +1828,13 @@ export interface CampaignExport {
     customerId: number;
     name: string;
     phone: string;
+    chartNumber: string;
+    /** Tapped at least one of the campaign's or its flow's buttons. */
+    clicked: boolean;
+    firstClickAt: string | null;
+    clicks: number;
+    /** The titles tapped, in order ("A → B"). */
+    buttonsTapped: string;
     tags: string;
     outcome: string;
     sendStatus: string;

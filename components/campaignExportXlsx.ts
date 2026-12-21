@@ -1,5 +1,5 @@
 // One campaign as an Excel workbook: Summary, Recipients (one row each),
-// Outcomes, Failures and Replies. Data from GET /api/campaigns/:id/export.
+// Clicked, Outcomes, Failures and Replies. Data from GET /api/campaigns/:id/export.
 // exceljs is large, so it's loaded only when someone exports.
 
 import type { CampaignExport } from "@/types";
@@ -40,6 +40,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   const delivered = rows.filter((r) => r.delivered).length;
   const read = rows.filter((r) => r.read).length;
   const replied = rows.filter((r) => r.repliedAt).length;
+  const clicked = rows.filter((r) => r.clicked).length;
   const failed = rows.filter((r) => r.sendStatus === "FAILED").length + failedLater;
   const skipped = rows.filter((r) => r.sendStatus === "SKIPPED").length;
   const pending = rows.filter((r) => r.sendStatus === "PENDING" || r.sendStatus === "SENDING").length;
@@ -84,19 +85,21 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   kv("Delivered", delivered, pct(delivered, sent));
   kv("Read", read, pct(read, sent));
   kv("Replied", replied, pct(replied, sent));
+  kv("Clicked a button", clicked, pct(clicked, sent));
   kv("Failed (not delivered)", failed, pct(failed, sent));
   kv("Skipped (opted out / frequency limit)", skipped);
   if (pending) kv("Not sent yet", pending);
   kv("Charged by Meta", charged);
   kv("Opted out (as of today)", optedOutNow);
   sum.addRow([]);
-  sum.addRow([`Exported ${when(new Date().toISOString())} (Dubai time). Delivered and read are what Meta last reported; WhatsApp doesn't report a read when the person turned read receipts off.`]).font = { italic: true, color: { argb: "FF6B7280" } };
+  sum.addRow([`Exported ${when(new Date().toISOString())} (Dubai time). Delivered and read are what Meta last reported; WhatsApp doesn't report a read when the person turned read receipts off. Clicks are taps on the campaign's and its flow's buttons and list options; WhatsApp doesn't report when a link button is opened.`]).font = { italic: true, color: { argb: "FF6B7280" } };
 
   // ── Recipients ──
   const ws = wb.addWorksheet("Recipients", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
   ws.columns = [
     { header: "Name", key: "name", width: 26 },
     { header: "Phone", key: "phone", width: 17 },
+    { header: "Chart number", key: "chartNumber", width: 14 },
     { header: "Outcome", key: "outcome", width: 34 },
     { header: "Sent at", key: "sentAt", width: 17 },
     { header: "Delivered", key: "delivered", width: 10 },
@@ -104,6 +107,8 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
     { header: "Replied at", key: "repliedAt", width: 17 },
     { header: "Replies", key: "replies", width: 9 },
     ...(data.includesReplyText ? [{ header: "First reply", key: "firstReply", width: 40 }] : []),
+    { header: "Clicked", key: "clicked", width: 9 },
+    { header: "Buttons tapped", key: "buttonsTapped", width: 40 },
     { header: "Error code", key: "errorCode", width: 11 },
     { header: "Error", key: "error", width: 44 },
     { header: "Send attempts", key: "attempts", width: 13 },
@@ -120,6 +125,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
       repliedAt: when(r.repliedAt),
       delivered: yesNo(r.delivered),
       read: yesNo(r.read),
+      clicked: r.clicked ? "Yes" : "",
       billable: yesNo(r.billable),
       optedOutNow: r.optedOutNow ? "Yes" : "",
       errorCode: r.errorCode ?? "",
@@ -129,9 +135,41 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
     });
   }
   ws.getColumn("phone").numFmt = "@";
+  ws.getColumn("chartNumber").numFmt = "@";
   ws.getRow(1).font = { bold: true };
   ws.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+
+  // ── Clicked: everyone who tapped a button or list option ──
+  const ck = wb.addWorksheet("Clicked", { views: [{ state: "frozen", ySplit: 1 }] });
+  ck.columns = [
+    { header: "Name", key: "name", width: 26 },
+    { header: "Phone", key: "phone", width: 17 },
+    { header: "Chart number", key: "chartNumber", width: 14 },
+    { header: "First click at", key: "firstClickAt", width: 17 },
+    { header: "Taps", key: "clicks", width: 7 },
+    { header: "Buttons tapped", key: "buttonsTapped", width: 60 },
+    ...(c.flow ? [{ header: "Flow status", key: "flowStatus", width: 13 }] : []),
+  ];
+  rows
+    .filter((r) => r.clicked)
+    .sort((a, b) => ((a.firstClickAt ?? "") < (b.firstClickAt ?? "") ? -1 : 1))
+    .forEach((r) =>
+      ck.addRow({
+        name: r.name,
+        phone: r.phone,
+        chartNumber: r.chartNumber,
+        firstClickAt: when(r.firstClickAt),
+        clicks: r.clicks,
+        buttonsTapped: r.buttonsTapped,
+        flowStatus: r.flowStatus ?? "",
+      }),
+    );
+  if (!clicked) ck.addRow({ name: "Nobody has tapped a button yet" });
+  ck.getColumn("phone").numFmt = "@";
+  ck.getColumn("chartNumber").numFmt = "@";
+  ck.getRow(1).font = { bold: true };
+  ck.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });
 
   // ── Outcomes ──
   const counts = new Map<string, number>();
@@ -163,6 +201,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   rep.columns = [
     { header: "Name", key: "name", width: 26 },
     { header: "Phone", key: "phone", width: 17 },
+    { header: "Chart number", key: "chartNumber", width: 14 },
     { header: "Replied at", key: "repliedAt", width: 17 },
     { header: "Replies", key: "replies", width: 9 },
     ...(data.includesReplyText ? [{ header: "First reply", key: "firstReply", width: 60 }] : []),
@@ -170,7 +209,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   rows
     .filter((r) => r.repliedAt)
     .sort((a, b) => (a.repliedAt! < b.repliedAt! ? -1 : 1))
-    .forEach((r) => rep.addRow({ name: r.name, phone: r.phone, repliedAt: when(r.repliedAt), replies: r.replies, firstReply: r.firstReply ?? "" }));
+    .forEach((r) => rep.addRow({ name: r.name, phone: r.phone, chartNumber: r.chartNumber, repliedAt: when(r.repliedAt), replies: r.replies, firstReply: r.firstReply ?? "" }));
   rep.getColumn("phone").numFmt = "@";
   rep.getRow(1).font = { bold: true };
   rep.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });

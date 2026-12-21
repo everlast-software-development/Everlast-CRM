@@ -73,9 +73,9 @@ export function FlowResponses({ flowId, flowName, graph }: { flowId: number; flo
         vars = res.variables;
         if (p >= res.pagination.totalPages) break;
       }
-      const header = ["Customer", "Phone", "Campaign", "Status", ...vars, "Journey", "Started", "Finished"];
+      const header = ["Customer", "Phone", "Chart number", "Campaign", "Status", ...vars, "Journey", "Started", "Finished"];
       const lines = [header, ...all.map((r) => [
-        r.customer.name || "", r.customer.phone, r.campaign?.name || "", RUN_STATUS_META[r.status].label,
+        r.customer.name || "", r.customer.phone, r.customer.chartNumber || "", r.campaign?.name || "", RUN_STATUS_META[r.status].label,
         ...vars.map((v) => r.data.answers?.[v] ?? ""), journey(r), r.startedAt, r.completedAt || "",
       ])].map((row) => row.map(csvCell).join(","));
       const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
