@@ -10,19 +10,17 @@ import {
   Pencil,
   Repeat2,
   Download,
-  Loader2,
 } from "lucide-react";
 import { CampaignResendDialog } from "@/components/CampaignResendDialog";
 import { CampaignRecipientsTable } from "@/components/CampaignRecipientsTable";
-import { downloadCampaignXlsx } from "@/components/campaignExportXlsx";
 import type { Campaign } from "@/types";
-import { apiExportCampaign, apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
+import { apiGetCampaign, apiSetCampaignFlow } from "@/lib/api";
 import Link from "next/link";
 import { FlowPicker } from "@/components/flows/FlowPicker";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useToast } from "@/components/ui/toast";
 import { CampaignReplies } from "@/components/CampaignReplies";
-import { CampaignPeriod, wholeCampaign, type CampaignPeriodValue } from "@/components/CampaignPeriod";
+import { CampaignExportDialog } from "@/components/CampaignExportDialog";
 import CampaignCategoryBadge from "@/components/CampaignCategoryBadge";
 import { useCampaignReview } from "@/components/CampaignApprovalDialogs";
 import { getSocket } from "@/lib/socket";
@@ -106,23 +104,9 @@ export default function CampaignDetailPage() {
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [loading, setLoading] = useState(true);
   const [resendOpen, setResendOpen] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  // Days to follow (Dubai). Null = the whole campaign, until it's first picked.
-  const [period, setPeriod] = useState<CampaignPeriodValue | null>(null);
-  const toast = useToast();
+  // The export dialog asks for the period first.
+  const [exportOpen, setExportOpen] = useState(false);
   const { can, me } = useCurrentUser();
-
-  const exportXlsx = async () => {
-    setExporting(true);
-    try {
-      const res = await apiExportCampaign(Number(id), period ?? undefined);
-      await downloadCampaignXlsx(res.data);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't export the campaign");
-    } finally {
-      setExporting(false);
-    }
-  };
   const canSend = can("campaign:send");
 
   const load = useCallback(() => {
@@ -259,11 +243,10 @@ export default function CampaignDetailPage() {
           {campaign.status !== "DRAFT" && (
             <button
               type="button"
-              onClick={exportXlsx}
-              disabled={exporting}
-              className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-60"
+              onClick={() => setExportOpen(true)}
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors shrink-0 cursor-pointer"
             >
-              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <Download className="w-4 h-4" />
               Export
             </button>
           )}
@@ -280,6 +263,13 @@ export default function CampaignDetailPage() {
           )}
         </div>
         {resendOpen && <CampaignResendDialog campaign={campaign} onClose={() => setResendOpen(false)} />}
+        {exportOpen && (
+          <CampaignExportDialog
+            campaignId={campaign.id}
+            startIso={campaign.startedAt || campaign.scheduledAt || campaign.createdAt}
+            onClose={() => setExportOpen(false)}
+          />
+        )}
 
         {/* Awaiting approval */}
         {pending && (
@@ -355,18 +345,8 @@ export default function CampaignDetailPage() {
 
         <CampaignFlowCard campaign={campaign} onChanged={setCampaign} />
 
-        {/* Period — follow the campaign day by day */}
-        {campaign.startedAt && (
-          <CampaignPeriod
-            campaignId={campaign.id}
-            startIso={campaign.startedAt}
-            value={period ?? wholeCampaign(campaign.startedAt)}
-            onChange={setPeriod}
-          />
-        )}
-
         {/* Replies — who answered, and whether they've been answered back */}
-        {campaign.status !== "DRAFT" && <CampaignReplies campaignId={campaign.id} period={period ?? undefined} />}
+        {campaign.status !== "DRAFT" && <CampaignReplies campaignId={campaign.id} />}
 
         {/* Recipient table — a page at a time from the server */}
         <CampaignRecipientsTable campaignId={campaign.id} />

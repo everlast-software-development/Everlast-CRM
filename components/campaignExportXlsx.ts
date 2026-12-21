@@ -28,7 +28,19 @@ function audienceText(a: CampaignExport["campaign"]["audience"]): string {
 export async function downloadCampaignXlsx(data: CampaignExport) {
   const mod = await import("exceljs");
   const ExcelJS = (mod as unknown as { default?: typeof mod }).default ?? mod;
-  const { campaign: c, rows } = data;
+  const { campaign: c } = data;
+  const period = data.period;
+  // Dubai day of an instant, to test "inside the period".
+  const dayOf = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() + 4 * 3600e3).toISOString().slice(0, 10) : null);
+  const inPeriod = (iso: string | null) => {
+    const d = dayOf(iso);
+    return !!d && (!period?.from || d >= period.from) && (!period?.to || d <= period.to);
+  };
+  // A period keeps only what happened in it: people sent the campaign in it,
+  // or who wrote back / tapped in it.
+  const rows = period
+    ? data.rows.filter((r) => inPeriod(r.sentAt) || (r.repliesInPeriod ?? 0) > 0 || r.clicked)
+    : data.rows;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = "Everlast CRM";
@@ -41,7 +53,6 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   const read = rows.filter((r) => r.read).length;
   const replied = rows.filter((r) => r.repliedAt).length;
   const clicked = rows.filter((r) => r.clicked).length;
-  const period = data.period;
   const repliedInPeriod = period ? rows.filter((r) => (r.repliesInPeriod ?? 0) > 0).length : replied;
   const periodText = period ? `${period.from ?? "start"} to ${period.to ?? "today"} (Dubai days)` : "";
   const failed = rows.filter((r) => r.sendStatus === "FAILED").length + failedLater;
@@ -84,12 +95,16 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   sum.addRow([]);
   section("Results");
   sum.addRow(["", "", "% of sent"]).font = { color: { argb: "FF9CA3AF" }, italic: true };
-  kv("Recipients", rows.length);
+  kv("Recipients (whole campaign)", data.rows.length);
   kv("Accepted by Meta", accepted, pct(accepted, sent));
   kv("Delivered", delivered, pct(delivered, sent));
   kv("Read", read, pct(read, sent));
-  kv("Replied (whole campaign)", replied, pct(replied, sent));
-  if (period) kv("Replied in the period", repliedInPeriod, pct(repliedInPeriod, sent));
+  if (period) {
+    kv("People in this period", rows.length);
+    kv("Wrote back in the period", repliedInPeriod, pct(repliedInPeriod, sent));
+  } else {
+    kv("Replied", replied, pct(replied, sent));
+  }
   kv(period ? "Clicked a button in the period" : "Clicked a button", clicked, pct(clicked, sent));
   kv("Failed (not delivered)", failed, pct(failed, sent));
   kv("Skipped (opted out / frequency limit)", skipped);
