@@ -22,6 +22,7 @@ import { FlowPicker } from "@/components/flows/FlowPicker";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useToast } from "@/components/ui/toast";
 import { CampaignReplies } from "@/components/CampaignReplies";
+import { CampaignPeriod, wholeCampaign, type CampaignPeriodValue } from "@/components/CampaignPeriod";
 import CampaignCategoryBadge from "@/components/CampaignCategoryBadge";
 import { useCampaignReview } from "@/components/CampaignApprovalDialogs";
 import { getSocket } from "@/lib/socket";
@@ -106,13 +107,15 @@ export default function CampaignDetailPage() {
   const [loading, setLoading] = useState(true);
   const [resendOpen, setResendOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  // Days to follow (Dubai). Null = the whole campaign, until it's first picked.
+  const [period, setPeriod] = useState<CampaignPeriodValue | null>(null);
   const toast = useToast();
   const { can, me } = useCurrentUser();
 
   const exportXlsx = async () => {
     setExporting(true);
     try {
-      const res = await apiExportCampaign(Number(id));
+      const res = await apiExportCampaign(Number(id), period ?? undefined);
       await downloadCampaignXlsx(res.data);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't export the campaign");
@@ -352,8 +355,18 @@ export default function CampaignDetailPage() {
 
         <CampaignFlowCard campaign={campaign} onChanged={setCampaign} />
 
+        {/* Period — follow the campaign day by day */}
+        {campaign.startedAt && (
+          <CampaignPeriod
+            campaignId={campaign.id}
+            startIso={campaign.startedAt}
+            value={period ?? wholeCampaign(campaign.startedAt)}
+            onChange={setPeriod}
+          />
+        )}
+
         {/* Replies — who answered, and whether they've been answered back */}
-        {campaign.status !== "DRAFT" && <CampaignReplies campaignId={campaign.id} />}
+        {campaign.status !== "DRAFT" && <CampaignReplies campaignId={campaign.id} period={period ?? undefined} />}
 
         {/* Recipient table — a page at a time from the server */}
         <CampaignRecipientsTable campaignId={campaign.id} />

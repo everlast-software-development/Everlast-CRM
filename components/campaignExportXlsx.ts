@@ -41,6 +41,9 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   const read = rows.filter((r) => r.read).length;
   const replied = rows.filter((r) => r.repliedAt).length;
   const clicked = rows.filter((r) => r.clicked).length;
+  const period = data.period;
+  const repliedInPeriod = period ? rows.filter((r) => (r.repliesInPeriod ?? 0) > 0).length : replied;
+  const periodText = period ? `${period.from ?? "start"} to ${period.to ?? "today"} (Dubai days)` : "";
   const failed = rows.filter((r) => r.sendStatus === "FAILED").length + failedLater;
   const skipped = rows.filter((r) => r.sendStatus === "SKIPPED").length;
   const pending = rows.filter((r) => r.sendStatus === "PENDING" || r.sendStatus === "SENDING").length;
@@ -69,6 +72,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   kv("WhatsApp line", c.line);
   kv("Automation (flow)", c.flow ?? "None");
   kv("Audience", audienceText(c.audience));
+  if (period) kv("Period of this export", periodText);
   if (c.headerMediaUrl) kv("Campaign image / media", c.headerMediaUrl);
   kv("Created", [when(c.createdAt), c.createdBy].filter(Boolean).join(" · "));
   if (c.submittedAt) kv("Submitted", [when(c.submittedAt), c.submittedBy].filter(Boolean).join(" · "));
@@ -84,8 +88,9 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   kv("Accepted by Meta", accepted, pct(accepted, sent));
   kv("Delivered", delivered, pct(delivered, sent));
   kv("Read", read, pct(read, sent));
-  kv("Replied", replied, pct(replied, sent));
-  kv("Clicked a button", clicked, pct(clicked, sent));
+  kv("Replied (whole campaign)", replied, pct(replied, sent));
+  if (period) kv("Replied in the period", repliedInPeriod, pct(repliedInPeriod, sent));
+  kv(period ? "Clicked a button in the period" : "Clicked a button", clicked, pct(clicked, sent));
   kv("Failed (not delivered)", failed, pct(failed, sent));
   kv("Skipped (opted out / frequency limit)", skipped);
   if (pending) kv("Not sent yet", pending);
@@ -106,6 +111,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
     { header: "Read", key: "read", width: 8 },
     { header: "Replied at", key: "repliedAt", width: 17 },
     { header: "Replies", key: "replies", width: 9 },
+    ...(period ? [{ header: "Replies in period", key: "repliesInPeriod", width: 16 }] : []),
     ...(data.includesReplyText ? [{ header: "First reply", key: "firstReply", width: 40 }] : []),
     { header: "Clicked", key: "clicked", width: 9 },
     { header: "Buttons tapped", key: "buttonsTapped", width: 40 },
@@ -207,7 +213,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
     ...(data.includesReplyText ? [{ header: "First reply", key: "firstReply", width: 60 }] : []),
   ];
   rows
-    .filter((r) => r.repliedAt)
+    .filter((r) => r.repliedAt && (!period || (r.repliesInPeriod ?? 0) > 0))
     .sort((a, b) => (a.repliedAt! < b.repliedAt! ? -1 : 1))
     .forEach((r) => rep.addRow({ name: r.name, phone: r.phone, chartNumber: r.chartNumber, repliedAt: when(r.repliedAt), replies: r.replies, firstReply: r.firstReply ?? "" }));
   rep.getColumn("phone").numFmt = "@";

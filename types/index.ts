@@ -1824,11 +1824,15 @@ export interface CampaignExport {
   };
   /** False for people who can't read chats: firstReply is then always null. */
   includesReplyText: boolean;
+  /** The period the export was narrowed to (Dubai days), or null for all time. */
+  period: { from: string | null; to: string | null } | null;
   rows: {
     customerId: number;
     name: string;
     phone: string;
     chartNumber: string;
+    /** Replies inside the period (null when the export has no period). */
+    repliesInPeriod: number | null;
     /** Tapped at least one of the campaign's or its flow's buttons. */
     clicked: boolean;
     firstClickAt: string | null;
@@ -1854,6 +1858,25 @@ export interface CampaignExport {
     flowStatus: string | null;
     flowAnswers: string;
   }[];
+}
+
+// GET /api/campaigns/:id/activity — one period of a campaign, Dubai days.
+export interface CampaignActivityCounts {
+  replied: number;
+  newRepliers: number;
+  messages: number;
+  clicked: number;
+  taps: number;
+  handedOff: number;
+}
+export interface CampaignActivity {
+  from: string | null;
+  to: string | null;
+  campaignStart: string;
+  today: string;
+  totals: CampaignActivityCounts;
+  /** Every day of the period, newest first. */
+  days: (CampaignActivityCounts & { date: string })[];
 }
 
 // ── Automated messages: the appointment reminder (the API's utils/appointmentReminder.js) ──

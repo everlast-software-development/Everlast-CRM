@@ -773,8 +773,17 @@ export function apiGetCampaignRecipients(id: number, params: { page?: number; li
 }
 
 /** Everything about one campaign, one row per recipient (for the Excel export). */
-export function apiExportCampaign(id: number) {
-  return apiFetch<{ success: boolean; data: import("@/types").CampaignExport }>(`/api/campaigns/${id}/export`);
+// period: only replies and clicks inside these Dubai days (to inclusive).
+export function apiExportCampaign(id: number, period?: { from: string; to: string }) {
+  const q = period ? `?from=${period.from}&to=${period.to}` : "";
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignExport }>(`/api/campaigns/${id}/export${q}`);
+}
+
+/** Replies, clicks and hand-offs within a period (Dubai days), in total and per day. */
+export function apiGetCampaignActivity(id: number, from: string, to: string) {
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignActivity }>(
+    `/api/campaigns/${id}/activity?from=${from}&to=${to}`,
+  );
 }
 
 /** How many people of a finished campaign fall in each resend group. */
@@ -791,12 +800,13 @@ export function apiResendCampaign(id: number, body: import("@/types").CampaignRe
 }
 
 /** A campaign's Replies worklist: who answered, and whether anyone has got back to them. */
-export function apiGetCampaignReplies(id: number, page = 1, limit = 50) {
+export function apiGetCampaignReplies(id: number, page = 1, limit = 50, period?: { from: string; to: string }) {
+  const p = period ? `&from=${period.from}&to=${period.to}` : "";
   return apiFetch<{
     success: boolean;
     data: import("@/types").CampaignReply[];
     pagination: { total: number; page: number; limit: number; totalPages: number };
-  }>(`/api/campaigns/${id}/replies?page=${page}&limit=${limit}`);
+  }>(`/api/campaigns/${id}/replies?page=${page}&limit=${limit}${p}`);
 }
 
 export interface ActiveCampaignProgress {

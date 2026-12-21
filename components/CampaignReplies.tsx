@@ -37,7 +37,7 @@ function replyPreview(r: CampaignReply): string {
  * Refreshes on `campaign.replied` for this campaign, and on any conversation
  * change, since an agent's reply flips a row from Needs response to Handled.
  */
-export function CampaignReplies({ campaignId }: { campaignId: number }) {
+export function CampaignReplies({ campaignId, period }: { campaignId: number; period?: { from: string; to: string } }) {
   const { can } = useCurrentUser();
   const canOpenChat = can("conversation:write");
   const [rows, setRows] = useState<CampaignReply[] | null>(null);
@@ -46,8 +46,17 @@ export function CampaignReplies({ campaignId }: { campaignId: number }) {
   const [totalPages, setTotalPages] = useState(1);
   const [error, setError] = useState(false);
 
+  const from = period?.from;
+  const to = period?.to;
+  // A new period starts again at page 1.
+  const [periodKey, setPeriodKey] = useState(`${from}|${to}`);
+  if (periodKey !== `${from}|${to}`) {
+    setPeriodKey(`${from}|${to}`);
+    setPage(1);
+  }
+
   const load = useCallback((p: number) => {
-    apiGetCampaignReplies(campaignId, p, PAGE_SIZE)
+    apiGetCampaignReplies(campaignId, p, PAGE_SIZE, from && to ? { from, to } : undefined)
       .then((res) => {
         setRows(res.data);
         setTotal(res.pagination.total);
@@ -55,7 +64,7 @@ export function CampaignReplies({ campaignId }: { campaignId: number }) {
         setError(false);
       })
       .catch(() => setError(true));
-  }, [campaignId]);
+  }, [campaignId, from, to]);
 
   useEffect(() => { load(page); }, [load, page]);
 
@@ -82,7 +91,7 @@ export function CampaignReplies({ campaignId }: { campaignId: number }) {
     <div>
       <div className="flex items-center justify-between mb-3">
         <p className="text-[11px] font-bold tracking-wider text-gray-400 uppercase">
-          Replies · {total}
+          Replies{period ? " in this period" : ""} · {total}
           {waiting > 0 && <span className="ml-2 normal-case tracking-normal font-semibold text-amber-600">{waiting} need a response</span>}
         </p>
       </div>
@@ -95,7 +104,7 @@ export function CampaignReplies({ campaignId }: { campaignId: number }) {
         ) : rows!.length === 0 ? (
           <div className="flex flex-col items-center gap-1.5 py-8 text-center">
             <MessageSquare className="w-5 h-5 text-gray-300" />
-            <p className="text-[13px] text-gray-400">No replies yet.</p>
+            <p className="text-[13px] text-gray-400">{period ? "No replies in this period." : "No replies yet."}</p>
             <p className="text-[11.5px] text-gray-300 max-w-xs">
               A reply counts when the patient quotes or taps a button on the campaign message, or writes within 7 days of receiving it.
             </p>
