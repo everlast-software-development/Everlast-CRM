@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -21,7 +21,7 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { apiAddConversationNote, apiGetSupervisionTimeline, getActiveNumber } from "@/lib/api";
+import { apiAddConversationNote, apiGetSupervisionOlderMessages, apiGetSupervisionTimeline, getActiveNumber } from "@/lib/api";
 import type { SupervisionFlowState, SupervisionTimeline } from "@/types";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { SeenBy } from "@/components/SeenBy";
@@ -81,45 +81,118 @@ function Muted({ children }: { children: ReactNode }) {
 const MEDIA_ICON: Record<string, typeof ImageIcon> = { IMAGE: ImageIcon, STICKER: ImageIcon, VIDEO: Video, AUDIO: Mic, DOCUMENT: FileText };
 const MEDIA_LABEL: Record<string, string> = { IMAGE: "Photo", STICKER: "Sticker", VIDEO: "Video", AUDIO: "Voice message", DOCUMENT: "Document" };
 
-// A readable version of any message. Media is a labelled link rather than an
-// inline player — this panel is for seeing what happened, the inbox for acting.
+// A readable version of any message, shown as the patient saw it: photos,
+// cards, buttons and list options in full. Watch-only — nothing here marks
+// the chat read or tells the agent someone is looking.
+const isHttp = (u: string | null | undefined): u is string => !!u && /^https?:\/\//.test(u);
+
+function Thumb({ url, className }: { url: string; className: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt="" loading="lazy" className={className} />
+    </a>
+  );
+}
+
+function ButtonChips({ buttons }: { buttons: { title: string; type?: string; url?: string }[] }) {
+  return (
+    <div className="flex flex-wrap gap-1 pt-0.5">
+      {buttons.map((b, i) =>
+        b.type === "URL" && b.url ? (
+          <a key={i} href={b.url} target="_blank" rel="noreferrer" title={b.url} className="text-[11px] font-medium text-brand-fg bg-white/80 border border-brand/20 rounded-full px-2 py-px hover:underline">
+            ↗ {b.title}
+          </a>
+        ) : (
+          <span key={i} className="text-[11px] font-medium text-brand-fg bg-white/80 border border-brand/20 rounded-full px-2 py-px">
+            {b.title}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
 function BubbleBody({ m }: { m: Message }) {
   const type = (m.messageType || "TEXT").toUpperCase();
   const MediaIcon = MEDIA_ICON[type];
   if (MediaIcon) {
     const url = m.mediaUrl || (m.content?.startsWith("http") ? m.content : null);
+    const caption = m.content && !m.content.startsWith("http") ? m.content : null;
+    if ((type === "IMAGE" || type === "STICKER") && isHttp(url)) {
+      return (
+        <div className="space-y-1">
+          <Thumb url={url} className={type === "STICKER" ? "w-28 h-28 object-contain" : "max-w-[240px] max-h-[240px] rounded-lg object-cover"} />
+          {caption && <p className="bidi text-[13px] leading-snug whitespace-pre-wrap break-words text-[#1F2A24]">{caption}</p>}
+        </div>
+      );
+    }
     return (
-      <span className="inline-flex items-center gap-1.5 text-[13px] text-gray-600">
-        <MediaIcon className="w-3.5 h-3.5 text-gray-400" />
-        {url ? (
-          <a href={url} target="_blank" rel="noreferrer" className="underline decoration-gray-300 hover:text-brand-fg">
-            {MEDIA_LABEL[type]}
-          </a>
-        ) : (
-          MEDIA_LABEL[type]
-        )}
-      </span>
+      <div className="space-y-1">
+        <span className="inline-flex items-center gap-1.5 text-[13px] text-gray-600">
+          <MediaIcon className="w-3.5 h-3.5 text-gray-400" />
+          {url ? (
+            <a href={url} target="_blank" rel="noreferrer" className="underline decoration-gray-300 hover:text-brand-fg">
+              {MEDIA_LABEL[type]}
+            </a>
+          ) : (
+            MEDIA_LABEL[type]
+          )}
+        </span>
+        {caption && <p className="bidi text-[13px] leading-snug whitespace-pre-wrap break-words text-[#1F2A24]">{caption}</p>}
+      </div>
     );
   }
   const s = parseStructured(m.content);
   if (s) {
+    const headerImage = (s.headerType || "").toUpperCase() === "IMAGE" && isHttp(s.headerMediaUrl) ? s.headerMediaUrl : null;
+    const headerOther = !headerImage && s.headerMediaUrl && s.headerType && s.headerType.toUpperCase() !== "TEXT" ? s.headerMediaUrl : null;
     return (
       <div className="space-y-1.5">
+        {headerImage && <Thumb url={headerImage} className="max-w-[260px] max-h-[200px] rounded-lg object-cover" />}
+        {headerOther && (
+          <a href={headerOther} target="_blank" rel="noreferrer" className="text-[12px] underline decoration-gray-300 text-gray-600 hover:text-brand-fg">
+            {MEDIA_LABEL[(s.headerType || "").toUpperCase()] || "Attachment"}
+          </a>
+        )}
         {s.header && <p className="text-[12.5px] font-semibold text-gray-800">{s.header}</p>}
-        <p className="text-[13px] leading-snug whitespace-pre-wrap break-words text-[#1F2A24]">{s.body}</p>
+        {s.body && <p className="bidi text-[13px] leading-snug whitespace-pre-wrap break-words text-[#1F2A24]">{s.body}</p>}
         {s.footer && <p className="text-[11px] text-gray-400">{s.footer}</p>}
-        {(s.buttons?.length || s.list) && (
-          <div className="flex flex-wrap gap-1 pt-0.5">
-            {s.buttons?.map((b, i) => (
-              <span key={i} className="text-[11px] font-medium text-brand-fg bg-white/80 border border-brand/20 rounded-full px-2 py-px">
-                {b.title}
-              </span>
+        {!!s.buttons?.length && <ButtonChips buttons={s.buttons} />}
+        {s.list && (
+          <div className="bg-white/70 border border-brand/15 rounded-lg px-2 py-1.5">
+            <p className="text-[11px] font-semibold text-brand-fg mb-0.5">☰ {s.list.buttonLabel}</p>
+            <ul className="space-y-0.5">
+              {s.list.rows.map((r, i) => (
+                <li key={i} className="text-[11.5px] text-gray-700 leading-snug">
+                  • {r.title}
+                  {r.description && <span className="text-gray-400"> — {r.description}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {!!s.cards?.length && (
+          <div className={`flex gap-2 overflow-x-auto pb-1 max-w-[min(520px,70vw)] ${SCROLL}`}>
+            {s.cards.map((c, i) => (
+              <div key={i} className="shrink-0 w-[170px] bg-white border border-gray-100 rounded-xl overflow-hidden">
+                {isHttp(c.mediaUrl) ? (
+                  (c.mediaType || "IMAGE").toUpperCase() === "VIDEO" ? (
+                    <a href={c.mediaUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center h-24 bg-gray-50 text-[11px] text-gray-500 underline">
+                      Video
+                    </a>
+                  ) : (
+                    <Thumb url={c.mediaUrl} className="w-full h-24 object-cover bg-gray-50" />
+                  )
+                ) : (
+                  <div className="h-24 bg-gray-50" />
+                )}
+                <div className="p-2 space-y-1">
+                  {c.body && <p className="bidi text-[11.5px] leading-snug whitespace-pre-wrap break-words text-gray-700">{c.body}</p>}
+                  {!!c.buttons?.length && <ButtonChips buttons={c.buttons} />}
+                </div>
+              </div>
             ))}
-            {s.list && (
-              <span className="text-[11px] font-medium text-brand-fg bg-white/80 border border-brand/20 rounded-full px-2 py-px">
-                ☰ {s.list.buttonLabel} · {s.list.rows.length} options
-              </span>
-            )}
           </div>
         )}
       </div>
@@ -140,9 +213,22 @@ function BubbleBody({ m }: { m: Message }) {
   return <p className="bidi text-[13px] leading-snug whitespace-pre-wrap break-words text-[#1F2A24]">{m.content}</p>;
 }
 
-function Messages({ messages }: { messages: Message[] }) {
+function Messages({
+  messages,
+  hasOlder,
+  loadingOlder,
+  onLoadOlder,
+}: {
+  messages: Message[];
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  onLoadOlder: () => void;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const lastId = messages[messages.length - 1]?.id;
+  const firstId = messages[0]?.id;
+  // Distance from the bottom before older messages were added on top.
+  const keepFromBottom = useRef<number | null>(null);
 
   // Land on the newest message, like a chat — and again when a new one arrives.
   useEffect(() => {
@@ -150,10 +236,40 @@ function Messages({ messages }: { messages: Message[] }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [lastId]);
 
+  // Older messages went in above: stay on the message you were reading.
+  useLayoutEffect(() => {
+    const el = boxRef.current;
+    if (el && keepFromBottom.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottom.current;
+      keepFromBottom.current = null;
+    }
+  }, [firstId]);
+
   if (messages.length === 0) return <Muted>No messages in this chat yet.</Muted>;
 
+  function loadOlder() {
+    const el = boxRef.current;
+    if (el) keepFromBottom.current = el.scrollHeight - el.scrollTop;
+    onLoadOlder();
+  }
+
   return (
-    <div ref={boxRef} className={`max-h-[420px] overflow-y-auto -mx-1 px-1 bg-[#F4F6F3] rounded-lg py-3 ${SCROLL}`}>
+    <div ref={boxRef} className={`max-h-[640px] overflow-y-auto -mx-1 px-1 bg-[#F4F6F3] rounded-lg py-3 ${SCROLL}`}>
+      <div className="flex justify-center mb-1">
+        {hasOlder ? (
+          <button
+            type="button"
+            onClick={loadOlder}
+            disabled={loadingOlder}
+            className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-brand-fg bg-white border border-brand/20 hover:bg-brand-100 rounded-full px-3 py-1 cursor-pointer disabled:opacity-60 disabled:cursor-default"
+          >
+            {loadingOlder && <Spinner className="w-3 h-3" />}
+            {loadingOlder ? "Loading…" : "Load older messages"}
+          </button>
+        ) : (
+          <span className="text-[10.5px] text-gray-400">Start of the chat</span>
+        )}
+      </div>
       {messages.map((m, i) => {
         const prev = messages[i - 1];
         const fromPatient = m.senderType === "CUSTOMER";
@@ -161,6 +277,7 @@ function Messages({ messages }: { messages: Message[] }) {
         const senderKey = (x: Message) => `${x.senderType}:${x.sender?.id ?? ""}`;
         const showName = !fromPatient && (newDay || !prev || senderKey(prev) !== senderKey(m));
         const who = m.senderType === "BOT" ? "Bot" : m.sender ? personName(m.sender) : "Agent";
+        const failed = m.status === "FAILED" || m.status === "failed";
         return (
           <div key={m.id}>
             {newDay && (
@@ -171,7 +288,7 @@ function Messages({ messages }: { messages: Message[] }) {
               </div>
             )}
             <div className={`flex px-2 ${fromPatient ? "justify-start" : "justify-end"} ${prev && !newDay && prev.senderType === m.senderType ? "mt-0.5" : "mt-2"}`}>
-              <div className={`max-w-[82%] flex flex-col ${fromPatient ? "items-start" : "items-end"}`}>
+              <div className={`max-w-[82%] min-w-0 flex flex-col ${fromPatient ? "items-start" : "items-end"}`}>
                 {showName && (
                   <span className="flex items-center gap-1 text-[10.5px] font-semibold text-gray-400 mb-0.5 px-1">
                     {m.senderType === "BOT" && <Bot className="w-3 h-3" />}
@@ -179,19 +296,28 @@ function Messages({ messages }: { messages: Message[] }) {
                   </span>
                 )}
                 <div
-                  className={`rounded-2xl px-3 py-1.5 shadow-[0_1px_0_rgba(0,0,0,0.04)] ${
-                    fromPatient
-                      ? "bg-white border border-gray-100 rounded-tl-md"
-                      : m.senderType === "BOT"
-                        ? "bg-violet-50 border border-violet-100 rounded-tr-md"
-                        : "bg-brand-200 rounded-tr-md"
+                  className={`min-w-0 max-w-full rounded-2xl px-3 py-1.5 shadow-[0_1px_0_rgba(0,0,0,0.04)] ${
+                    failed
+                      ? "bg-red-50 border border-red-100 rounded-tr-md"
+                      : fromPatient
+                        ? "bg-white border border-gray-100 rounded-tl-md"
+                        : m.senderType === "BOT"
+                          ? "bg-violet-50 border border-violet-100 rounded-tr-md"
+                          : "bg-brand-200 rounded-tr-md"
                   }`}
                 >
                   <BubbleBody m={m} />
                   <p className={`text-[10px] mt-0.5 tabular-nums ${fromPatient ? "text-gray-400" : "text-gray-500/80 text-right"}`}>
                     {clockTime(m.createdAt)}
-                    {m.status === "FAILED" && <span className="text-red-500 font-semibold"> · failed</span>}
+                    {!fromPatient && m.status && !failed && <span> · {m.status.toLowerCase()}</span>}
+                    {failed && <span className="text-red-500 font-semibold"> · failed</span>}
                   </p>
+                  {failed && (m.errorTitle || m.errorCode) && (
+                    <p className="text-[10.5px] text-red-600 mt-0.5 text-right">
+                      {m.errorTitle || "Not delivered"}
+                      {m.errorCode ? ` (${m.errorCode})` : ""}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -376,6 +502,9 @@ export function ConversationDetail({
   const [retry, setRetry] = useState(0);
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
+  // Older pages fetched with "Load older messages" (kept across live refreshes).
+  const [older, setOlder] = useState<{ messages: Message[]; hasOlder: boolean } | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -399,6 +528,25 @@ export function ConversationDetail({
 
   const current = loaded && loaded.id === conversationId ? loaded : null;
   const data = current?.data ?? null;
+
+  // Older pages on top of the latest page, without duplicates.
+  const latestIds = new Set((data?.messages ?? []).map((m) => m.id));
+  const allMessages: Message[] = data ? [...(older?.messages ?? []).filter((m) => !latestIds.has(m.id)), ...data.messages] : [];
+  const hasOlder = older ? older.hasOlder : !!data?.hasOlder;
+
+  async function loadOlder() {
+    const first = allMessages[0];
+    if (!first || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const res = await apiGetSupervisionOlderMessages(conversationId, first.id);
+      setOlder((prev) => ({ messages: [...res.data.messages, ...(prev?.messages ?? [])], hasOlder: res.data.hasOlder }));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't load older messages");
+    } finally {
+      setLoadingOlder(false);
+    }
+  }
 
   const chatNumberId = data ? String(data.whatsappNumberId) : null;
   const onChatsLine = !!data && activeNumberId === chatNumberId;
@@ -614,10 +762,10 @@ export function ConversationDetail({
 
         <Section
           icon={<MessagesSquare className="w-4 h-4" />}
-          title="Latest messages"
-          aside={<span className="text-[11px] text-gray-400">last {data.messages.length}</span>}
+          title="Messages"
+          aside={<span className="text-[11px] text-gray-400">{hasOlder ? `latest ${allMessages.length}` : `all ${allMessages.length}`}</span>}
         >
-          <Messages messages={data.messages} />
+          <Messages messages={allMessages} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder} />
         </Section>
 
         <div className="grid xl:grid-cols-2 gap-4 items-start">

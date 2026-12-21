@@ -149,6 +149,8 @@ export function ConversationList({
   counts,
   search,
   onSearch,
+  days,
+  onDays,
   rows,
   total,
   loading,
@@ -166,6 +168,9 @@ export function ConversationList({
   counts: Partial<Record<SupervisionFilter, number>>;
   search: string;
   onSearch: (s: string) => void;
+  /** Only chats with a message in the last N days (0 = any time). */
+  days: number;
+  onDays: (d: number) => void;
   rows: SupervisionConversation[] | null;
   total: number | null;
   loading: boolean;
@@ -184,8 +189,8 @@ export function ConversationList({
   return (
     <div className="flex flex-col min-h-0 h-full">
       {/* Search */}
-      <div className="px-4 pt-4 pb-3">
-        <div className="flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-3 py-2.5 focus-within:border-brand/40">
+      <div className="px-4 pt-4 pb-3 flex items-center gap-2">
+        <div className="flex-1 min-w-0 flex items-center gap-2 bg-gray-50 border border-gray-100 rounded-xl px-3 py-2.5 focus-within:border-brand/40">
           <Search className="w-3.5 h-3.5 text-gray-400 shrink-0" />
           <input
             type="search"
@@ -201,6 +206,19 @@ export function ConversationList({
             </button>
           )}
         </div>
+        <select
+          value={days}
+          onChange={(e) => onDays(Number(e.target.value))}
+          aria-label="Last message within"
+          title="Only chats with a message in this period"
+          className="shrink-0 text-[12.5px] text-gray-600 bg-gray-50 border border-gray-100 rounded-xl px-2 py-2.5 outline-none focus:border-brand/40 cursor-pointer"
+        >
+          <option value={0}>Any time</option>
+          <option value={1}>Last 24h</option>
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+          <option value={90}>Last 90 days</option>
+        </select>
       </div>
 
       {/* Filter tabs */}

@@ -1289,9 +1289,13 @@ export interface SupervisionTimeline {
     messageType: string;
     mediaUrl: string | null;
     status: string | null;
+    errorCode?: number | null;
+    errorTitle?: string | null;
     createdAt: string;
     sender: PersonRef | null;
   }[];
+  // True when the chat has messages older than these (load them page by page).
+  hasOlder?: boolean;
   // This patient's chats on other lines.
   otherChats: SupervisionOtherChat[];
   // Each time the patient waited, and how long the reply took (working minutes).

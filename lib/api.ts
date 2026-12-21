@@ -1197,6 +1197,8 @@ export function apiGetSupervisionConversations(params: {
   agentId?: number | "unassigned";
   numberId?: number;
   search?: string;
+  // Only chats with a message in the last N days.
+  days?: number;
   page?: number;
   limit?: number;
 }) {
@@ -1213,6 +1215,13 @@ export function apiGetSupervisionConversations(params: {
 export function apiGetSupervisionTimeline(conversationId: number) {
   return apiFetch<{ success: boolean; data: import("@/types").SupervisionTimeline }>(
     `/api/supervision/conversations/${conversationId}`, {}, { numberScoped: false },
+  );
+}
+
+// Older messages of a chat (before the given message id). Watch-only: nothing is marked read.
+export function apiGetSupervisionOlderMessages(conversationId: number, beforeId: number) {
+  return apiFetch<{ success: boolean; data: { messages: import("@/types").SupervisionTimeline["messages"]; hasOlder: boolean } }>(
+    `/api/supervision/conversations/${conversationId}/messages?before=${beforeId}`, {}, { numberScoped: false },
   );
 }
 

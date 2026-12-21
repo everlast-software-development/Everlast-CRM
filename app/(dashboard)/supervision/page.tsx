@@ -93,13 +93,15 @@ function SupervisionScreen() {
   // ── Selection (mirrored to the URL) ──
   const [filter, setFilter] = useState<SupervisionFilter>(() => {
     const f = params.get("filter");
-    return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "waiting";
+    return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "all";
   });
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
   const [numberId, setNumberId] = useState<number | undefined>(() => parsePositiveInt(params.get("number")) ?? undefined);
   const [selectedId, setSelectedId] = useState<number | null>(() => parsePositiveInt(params.get("c")));
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  // Only chats with a message in the last N days (0 = any time).
+  const [days, setDays] = useState<number>(() => parsePositiveInt(params.get("days")) ?? 0);
 
   // ── Data ──
   const [overview, setOverview] = useState<SupervisionOverview | null>(null);
@@ -118,13 +120,14 @@ function SupervisionScreen() {
 
   useEffect(() => {
     const q = new URLSearchParams();
-    if (filter !== "waiting") q.set("filter", filter);
+    if (filter !== "all") q.set("filter", filter);
+    if (days) q.set("days", String(days));
     if (agentFilter !== null) q.set("agent", String(agentFilter));
     if (numberId) q.set("number", String(numberId));
     if (selectedId) q.set("c", String(selectedId));
     const qs = q.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
-  }, [filter, agentFilter, numberId, selectedId]);
+  }, [filter, days, agentFilter, numberId, selectedId]);
 
   // Search is server-side; wait for the typing to settle.
   useEffect(() => {
@@ -182,7 +185,7 @@ function SupervisionScreen() {
   }, [numberId, refreshKey, retry]);
 
   // ── Chat list ──
-  const listKey = `${filter}|${agentFilter ?? ""}|${numberId ?? ""}|${query}`;
+  const listKey = `${filter}|${days}|${agentFilter ?? ""}|${numberId ?? ""}|${query}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -197,6 +200,7 @@ function SupervisionScreen() {
       agentId: agentFilter ?? undefined,
       numberId,
       search: query || undefined,
+      days: days || undefined,
       page: 1,
       limit,
     })
@@ -218,7 +222,7 @@ function SupervisionScreen() {
     return () => {
       cancelled = true;
     };
-  }, [listKey, filter, agentFilter, numberId, query, refreshKey, retry]);
+  }, [listKey, filter, days, agentFilter, numberId, query, refreshKey, retry]);
 
   const current = list && list.key === listKey ? list : null;
   const rows = current?.rows ?? null;
@@ -235,6 +239,7 @@ function SupervisionScreen() {
         agentId: agentFilter ?? undefined,
         numberId,
         search: query || undefined,
+        days: days || undefined,
         page: Math.floor(cur.rows.length / PAGE) + 1,
         limit: PAGE,
       });
@@ -248,7 +253,7 @@ function SupervisionScreen() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, listKey, filter, agentFilter, numberId, query, toast]);
+  }, [loadingMore, listKey, filter, days, agentFilter, numberId, query, toast]);
 
   // ── Derived ──
   const agentLabel = useMemo(() => {
@@ -383,6 +388,8 @@ function SupervisionScreen() {
                 counts={counts}
                 search={search}
                 onSearch={setSearch}
+                days={days}
+                onDays={setDays}
                 rows={rows}
                 total={total}
                 loading={!current}

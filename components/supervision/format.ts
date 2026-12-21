@@ -116,8 +116,11 @@ export function parseStructured(content: string | null | undefined): {
   header?: string;
   body: string;
   footer?: string;
-  buttons?: { title: string }[];
-  list?: { buttonLabel: string; rows: { title: string }[] };
+  headerType?: string;
+  headerMediaUrl?: string;
+  buttons?: { title: string; type?: string; url?: string }[];
+  list?: { buttonLabel: string; rows: { title: string; description?: string }[] };
+  cards?: { mediaType?: string; mediaUrl?: string; body?: string; buttons?: { title: string; type?: string; url?: string }[] }[];
 } | null {
   if (!content || content[0] !== "{") return null;
   try {
