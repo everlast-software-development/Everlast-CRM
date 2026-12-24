@@ -115,11 +115,13 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
   // Admins may still edit a locked flow (they approve anyway; it's audited).
   const canWrite = can("campaign:write") && (!lockedBy || isAdmin);
   // Read-only roles: supervisors see how customers went through the flow, not
-  // the builder; a director (no flow:results) sees only the flow itself, as a
-  // read-only tree, with nothing about how it ran.
+  // the builder; a director (flow:steps) sees the flow as a read-only tree and
+  // its responses, in two tabs.
   const viewOnly = !can("campaign:write");
-  const responsesOnly = viewOnly && can("flow:results");
-  const treeOnly = viewOnly && !responsesOnly;
+  const canResults = can("flow:results");
+  const responsesOnly = viewOnly && canResults && !can("flow:steps");
+  const readOnlyTree = viewOnly && !responsesOnly;
+  const showTabs = !responsesOnly && canResults;
   const view: Tab = responsesOnly ? "responses" : tab;
   // Lists for the builder's pickers; without them the steps show names from the flow.
   const canListTemplates = can("template:read");
@@ -523,7 +525,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
           </div>
         )}
 
-        {!viewOnly && (
+        {showTabs && (
           <div className="inline-flex bg-gray-50 border border-gray-100 rounded-lg p-1 gap-1">
             {(["builder", "responses"] as const).map((t) => (
               <button
@@ -533,7 +535,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
                 onClick={() => setTab(t)}
                 className={`text-[13px] font-semibold rounded-md px-3.5 py-1.5 transition-colors disabled:opacity-40 ${tab === t ? "bg-brand text-white" : "text-gray-500 hover:text-gray-800"}`}
               >
-                {t === "builder" ? "Builder" : `Responses${flow ? ` (${flow.runs.total})` : ""}`}
+                {t === "builder" ? (viewOnly ? "Flow" : "Builder") : `Responses${flow ? ` (${flow.runs.total})` : ""}`}
               </button>
             ))}
           </div>
@@ -601,7 +603,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
 
-      {lockedBy && !treeOnly && (
+      {lockedBy && !readOnlyTree && (
         <div className="flex flex-wrap items-center gap-3 px-5 py-2.5 border-b border-amber-200 bg-amber-50 text-[13px] text-amber-800">
           <p className="flex-1 min-w-[240px]">
             {isAdmin
@@ -633,7 +635,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
             templates={templates}
             agents={agents}
             readOnly={!canWrite}
-            arrangeOnOpen={treeOnly}
+            arrangeOnOpen={readOnlyTree}
             names={flow?.names}
             saving={saving}
             serverErrors={serverErrors}

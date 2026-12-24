@@ -18,7 +18,7 @@ export default function FlowsPage() {
   const { ready, can } = useCurrentUser();
   const canRead = can("campaign:read");
   const canWrite = can("campaign:write");
-  // A director sees the flows, not how many patients went through them.
+  // How many patients went through each flow.
   const canResults = can("flow:results");
   const { success, error } = useToast();
   const [flows, setFlows] = useState<FlowSummary[] | null>(null);

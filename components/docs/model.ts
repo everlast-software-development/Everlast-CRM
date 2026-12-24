@@ -73,7 +73,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
   DIRECTOR: [
     "stats:read", "stats:team", "stats:marketing", "stats:spend",
     "team:supervise",
-    "campaign:read",
+    "campaign:read", "flow:results", "flow:steps",
     "user:read",
     "number:read", "number:use_any",
   ],

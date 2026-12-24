@@ -25,6 +25,7 @@ export type Permission =
   | "template:read" | "template:write" | "template:send_marketing" | "template:write_utility"
   | "saved_reply:read" | "saved_reply:write"
   | "campaign:read" | "campaign:write" | "campaign:send" | "campaign:control" | "flow:results"
+  | "flow:steps"
   | "media:upload" | "media:read" | "media:write"
   | "user:read" | "user:write"
   | "stats:read" | "stats:team" | "stats:marketing" | "stats:spend" | "audit:read" | "clinic:read"
