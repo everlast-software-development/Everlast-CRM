@@ -12,6 +12,7 @@ import type {
   ContactListListResponse,
   ContactListResponse,
   ContactListDetailResponse,
+  HandoffAlert,
 } from "@/types";
 
 // Optional patient/demographic fields shared by create & update.
@@ -1344,6 +1345,13 @@ export function apiLiftOptOut(conversationId: number, scope: "line" | "all") {
   return apiFetch<{ success: boolean; data: { line: { optedOutAt: string; source: string } | null; all: boolean } }>(
     `/api/conversations/${conversationId}/opt-out?scope=${scope}`,
     { method: "DELETE" },
+  );
+}
+
+// Patients on any line who asked for a person and are still waiting.
+export function apiGetHandoffAlerts() {
+  return apiFetch<{ success: boolean; data: HandoffAlert[] }>(
+    "/api/conversations/handoff-alerts", {}, { numberScoped: false },
   );
 }
 

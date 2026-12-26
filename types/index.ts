@@ -1940,3 +1940,17 @@ export interface AppointmentSearchResult {
   /** More than 300 appointments matched: only the newest 300 are shown. */
   truncated: boolean;
 }
+
+// A patient who asked for a person: the "flow.handoff" event, and
+// GET /api/conversations/handoff-alerts.
+export interface HandoffAlert {
+  conversationId: number;
+  whatsappNumberId: number;
+  customerName: string | null;
+  customerPhone: string;
+  flowName: string;
+  interest: string | null;
+  agentId: number | null;
+  agentUsername: string | null;
+  at: string;
+}

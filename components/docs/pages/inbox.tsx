@@ -797,9 +797,11 @@ const alerts: DocPage = {
           <Lead>
             {t(
               <>When a campaign flow needs a person, or a follow-up is due, a card appears in the bottom-right corner with a chime. Up to
-                five are shown at a time, and they stay until you dismiss them.</>,
+                three are shown at a time (one inside a chat). A patient who asked for an agent keeps their card until someone replies or resolves the chat, so you
+                also see it if you log in later. Closing it with X hides it until the page reloads.</>,
               <>عندما يحتاج رد آلي (Flow) إلى موظف، أو يحين موعد متابعة، تظهر بطاقة في الزاوية السفلية اليمنى مع صوت تنبيه. تظهر حتى
-                خمس بطاقات معاً، وتبقى حتى تغلقها.</>,
+                ثلاث بطاقات معاً (واحدة داخل المحادثة). بطاقة المريض الذي طلب موظفاً تبقى حتى يرد عليه أحد أو تُغلق المحادثة، فتراها حتى لو سجلت الدخول لاحقاً.
+                زر X يخفيها حتى إعادة تحميل الصفحة.</>,
             )}
           </Lead>
           <Table

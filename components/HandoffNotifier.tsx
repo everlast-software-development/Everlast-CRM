@@ -14,27 +14,51 @@
 //   - a short chime,
 //   - a desktop notification when allowed, for when the CRM is in a background tab.
 // Opening one switches to its line first when needed.
+//
+// A patient asking for a person is kept by the server until someone answers
+// them, so whoever logs in later gets the card too (and it returns after a
+// reload). Opening the chat removes the card for that person only; a reply, or
+// resolving the chat, removes it for everyone.
 
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { BellRing, CalendarClock, MessageCircle, X } from "lucide-react";
-import { getActiveNumber } from "@/lib/api";
+import { apiGetHandoffAlerts, getActiveNumber } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { fmtWhen } from "@/lib/chatOutcome";
-import type { FollowUpDueEvent } from "@/types";
+import type { FollowUpDueEvent, HandoffAlert } from "@/types";
 
-interface Handoff {
-  conversationId: number;
-  whatsappNumberId: number;
-  customerName: string | null;
-  customerPhone: string;
-  flowName: string;
-  interest: string | null;
-  agentId: number | null;
-  agentUsername: string | null;
-  at: string;
+type Handoff = HandoffAlert;
+
+// Cards on screen at once; the rest are counted underneath. Inside a chat, one,
+// placed above the message box: the cards last, so they mustn't cover Send.
+const MAX_CARDS = 3;
+const MAX_CARDS_IN_CHAT = 1;
+// How often answered patients' cards are cleared and missed ones picked up.
+const SYNC_MS = 60 * 1000;
+
+// One request for a person. Asking again later is a new one.
+const requestKey = (h: Handoff) => `${h.conversationId}:${h.at}`;
+
+// The requests this person has already opened, kept across reloads and logins.
+const openedStorageKey = (userId: number) => `handoff-opened:${userId}`;
+function readOpened(userId: number): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(openedStorageKey(userId)) || "[]");
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+function saveOpened(userId: number, key: string) {
+  try {
+    const keys = readOpened(userId).filter((k) => k !== key);
+    localStorage.setItem(openedStorageKey(userId), JSON.stringify([...keys, key].slice(-200)));
+  } catch {
+    // Storage unavailable: the card comes back after a reload.
+  }
 }
 
 /** Whose chat it is, for the alert. */
@@ -62,7 +86,7 @@ interface AssignedToYou {
 }
 
 type Alert =
-  | { kind: "handoff"; key: string; at: string; h: Handoff }
+  | { kind: "handoff"; key: string; at: string; h: Handoff; receivedAt: number }
   | { kind: "follow_up"; key: string; at: string; f: FollowUpDueEvent }
   | { kind: "assigned"; key: string; at: string; c: AssignedToYou };
 
@@ -94,6 +118,7 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2
 
 export default function HandoffNotifier() {
   const router = useRouter();
+  const pathname = usePathname();
   const { me } = useCurrentUser();
   const { activeNumberId, numbers, switchNumber } = useActiveNumber();
   const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -108,12 +133,17 @@ export default function HandoffNotifier() {
   // Only worth naming the line when there is more than one.
   const multiLine = numbers.length > 1;
 
+  // Requests already announced, and those closed with X (until a reload).
+  const announced = useRef(new Set<string>());
+  const closed = useRef(new Set<string>());
+  const meId = me?.id;
+
   const dismiss = useCallback((key: string) => {
     setAlerts((list) => list.filter((a) => a.key !== key));
   }, []);
 
   const push = useCallback((a: Alert) => {
-    setAlerts((list) => [a, ...list.filter((x) => x.key !== a.key)].slice(0, 5));
+    setAlerts((list) => [a, ...list.filter((x) => x.key !== a.key)]);
   }, []);
 
   // Switches to the alert's line first when it isn't the one on screen.
@@ -129,10 +159,76 @@ export default function HandoffNotifier() {
     }
   }, [activeNumberId, router, switchNumber]);
 
+  // The card goes once the chat is really open (the effect below), so a line
+  // switch that was refused doesn't lose it.
   const openHandoff = useCallback((h: Handoff) => {
-    dismiss(`handoff-${h.conversationId}`);
     goTo(h.whatsappNumberId, `/chats/${h.conversationId}`);
-  }, [dismiss, goTo]);
+  }, [goTo]);
+
+  const closeHandoff = useCallback((h: Handoff) => {
+    closed.current.add(requestKey(h));
+    dismiss(`handoff-${h.conversationId}`);
+  }, [dismiss]);
+
+  // Their chat is on screen, however it was opened: this person has seen it.
+  const openChatId = pathname?.match(/^\/chats\/(\d+)/)?.[1];
+  const onScreen = alerts.find((a) => a.kind === "handoff" && String(a.h.conversationId) === openChatId);
+  useEffect(() => {
+    if (!meId || onScreen?.kind !== "handoff") return;
+    const { h, key } = onScreen;
+    saveOpened(meId, requestKey(h));
+    const t = setTimeout(() => dismiss(key), 0);
+    return () => clearTimeout(t);
+  }, [meId, onScreen, dismiss]);
+
+  // Match the cards to who is still waiting: on login or reload, whenever the
+  // connection comes back, and every minute.
+  useEffect(() => {
+    if (!meId) return;
+    let stopped = false;
+    const sync = async () => {
+      const startedAt = Date.now();
+      let waiting: Handoff[];
+      try {
+        waiting = (await apiGetHandoffAlerts()).data;
+      } catch {
+        return; // keep what's shown; the next round tries again
+      }
+      if (stopped) return;
+      const opened = new Set(readOpened(meId));
+      // A colleague's chat isn't raised again for everyone who logs in.
+      const mine = waiting.filter((h) =>
+        (!h.agentId || h.agentId === meId) && !opened.has(requestKey(h)) && !closed.current.has(requestKey(h)));
+      const byChat = new Map(waiting.map((h) => [h.conversationId, h]));
+      setAlerts((list) => {
+        const mineIds = new Set(mine.map((h) => h.conversationId));
+        const kept = list.flatMap((a): Alert[] => {
+          // The request card lasts until someone answers, so it takes over.
+          if (a.kind === "assigned" && mineIds.has(a.c.conversationId)) return [];
+          if (a.kind !== "handoff" || a.receivedAt >= startedAt) return [a];
+          const h = byChat.get(a.h.conversationId);
+          return h ? [{ ...a, at: h.at, h }] : []; // answered or resolved
+        });
+        const shown = new Set(kept.flatMap((a) => (a.kind === "handoff" ? [a.h.conversationId] : [])));
+        const missed = mine
+          .filter((h) => !shown.has(h.conversationId))
+          .map((h): Alert => ({ kind: "handoff", key: `handoff-${h.conversationId}`, at: h.at, h, receivedAt: startedAt }));
+        return missed.length ? [...kept, ...missed].sort((a, b) => b.at.localeCompare(a.at)) : kept;
+      });
+      const fresh = mine.filter((h) => !announced.current.has(requestKey(h)));
+      fresh.forEach((h) => announced.current.add(requestKey(h)));
+      if (fresh.length) chime(); // once, however many are waiting
+    };
+    const socket = getSocket();
+    sync();
+    const timer = setInterval(sync, SYNC_MS);
+    socket.on("connect", sync);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      socket.off("connect", sync);
+    };
+  }, [meId]);
 
   const openFollowUp = useCallback((f: FollowUpDueEvent) => {
     dismiss(`follow-up-${f.conversationId}`);
@@ -151,7 +247,8 @@ export default function HandoffNotifier() {
     const onHandoff = (h: Handoff) => {
       // Everyone who can reply on the line hears it, even when the chat
       // already has an owner — the card says whose it is.
-      push({ kind: "handoff", key: `handoff-${h.conversationId}`, at: h.at, h });
+      push({ kind: "handoff", key: `handoff-${h.conversationId}`, at: h.at, h, receivedAt: Date.now() });
+      announced.current.add(requestKey(h));
       chime();
       if (canNotify()) {
         const n = new Notification(handoffTitle(h), {
@@ -180,7 +277,11 @@ export default function HandoffNotifier() {
 
     // Already addressed to this agent by the server.
     const onAssigned = (c: AssignedToYou) => {
-      push({ kind: "assigned", key: `assigned-${c.conversationId}`, at: c.at, c });
+      // Their request card is already up: it now says "Assigned to you", rather
+      // than a second card for the same patient.
+      setAlerts((list) => list.some((a) => a.key === `handoff-${c.conversationId}`)
+        ? list.map((a) => (a.kind === "handoff" && a.h.conversationId === c.conversationId ? { ...a, h: { ...a.h, agentId: me?.id ?? null, agentUsername: me?.username ?? null } } : a))
+        : [{ kind: "assigned", key: `assigned-${c.conversationId}`, at: c.at, c }, ...list.filter((a) => a.key !== `assigned-${c.conversationId}`)]);
       chime();
       if (canNotify()) {
         const n = new Notification(`New chat for you · ${who(c)}`, {
@@ -202,6 +303,7 @@ export default function HandoffNotifier() {
   }, [me, push, openHandoff, openFollowUp, openAssigned, lineLabel, multiLine]);
 
   if (alerts.length === 0) return null;
+  const maxCards = openChatId ? MAX_CARDS_IN_CHAT : MAX_CARDS;
 
   const enableDesktop = permission === "default" && (
     <button
@@ -214,8 +316,8 @@ export default function HandoffNotifier() {
   );
 
   return (
-    <div className="fixed bottom-4 right-4 z-[9998] w-[340px] max-w-[calc(100vw-2rem)] space-y-2">
-      {alerts.map((a) => {
+    <div className={`fixed ${openChatId ? "bottom-32" : "bottom-4"} right-4 z-[9998] w-[340px] max-w-[calc(100vw-2rem)] space-y-2`}>
+      {alerts.slice(0, maxCards).map((a) => {
         if (a.kind === "handoff") {
           const h = a.h;
           const otherLine = multiLine && String(h.whatsappNumberId) !== activeNumberId;
@@ -238,7 +340,7 @@ export default function HandoffNotifier() {
                     {otherLine && <span className="font-semibold text-amber-700"> · {lineLabel(h.whatsappNumberId)}</span>}
                   </p>
                 </div>
-                <button type="button" onClick={() => dismiss(a.key)} title="Dismiss" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0">
+                <button type="button" onClick={() => closeHandoff(h)} title="Hide until the page reloads" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -326,6 +428,11 @@ export default function HandoffNotifier() {
           </div>
         );
       })}
+      {alerts.length > maxCards && (
+        <p className="bg-white rounded-xl shadow-xl border border-gray-200 px-4 py-2 text-[12px] font-medium text-gray-600 text-center">
+          +{alerts.length - maxCards} more waiting
+        </p>
+      )}
     </div>
   );
 }
