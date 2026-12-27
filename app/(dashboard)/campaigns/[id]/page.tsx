@@ -242,7 +242,7 @@ export default function CampaignDetailPage() {
               </p>
             )}
           </div>
-          {/* Everything about this campaign as an Excel file (anyone who can see it). */}
+          {/* Results and recipients as an Excel file (anyone who can see it). */}
           {campaign.status !== "DRAFT" && (
             <button
               type="button"

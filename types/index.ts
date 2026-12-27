@@ -1841,6 +1841,8 @@ export interface CampaignExport {
     clicks: number;
     /** The titles tapped, in order ("A → B"). */
     buttonsTapped: string;
+    /** Tapped "Contact us", or was handed to the team by the flow or the AI. */
+    askedForAgent: boolean;
     /** Asked for the team, was handed to it, or was written to by staff since the campaign reached them. */
     callCenter: boolean;
     tags: string;

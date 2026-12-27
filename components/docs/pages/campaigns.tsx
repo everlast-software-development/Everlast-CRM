@@ -167,7 +167,7 @@ const results: DocPage = {
   group: GROUP,
   icon: BarChart3,
   description: "Delivery, reads, replies and the recipients table",
-  keywords: "results stats delivered read replied failed skipped recipients replies attribution clicked buttons export call center list",
+  keywords: "results stats delivered read replied failed skipped recipients replies attribution clicked buttons export call center asked for an agent flow only browsed list",
   visible: (ctx) => ctx.can("campaign:read"),
   body: (ctx) => (
     <>
@@ -188,15 +188,16 @@ const results: DocPage = {
         within <b>7 days</b> of receiving it. The <b>Replies</b> panel lists who still needs an answer
         {ctx.can("conversation:write") ? <>, each with <Ui>Open chat</Ui></> : ""}.
       </P>
-      <H>Who clicked, without the call center</H>
+      <H>The Excel export</H>
       <P>
-        <Ui>Export</Ui> asks for the period, then downloads an Excel file. Its <b>Clicked</b> sheet has everyone who tapped a button or
-        list option, and <b>Clicked, no call center</b> leaves out anyone who asked for the team, was handed over by the automation, or
-        was written to by staff since the campaign. Taps on website links aren&apos;t counted: WhatsApp doesn&apos;t report them.
+        <Ui>Export</Ui> asks for the period, then downloads an Excel file with a summary and one row per recipient: <b>Delivered</b>,{" "}
+        <b>Read</b>, <b>Flow only (browsed)</b> and <b>Asked for / handed to an agent</b>. Flow only means they tapped the buttons, never
+        asked for an agent, and nobody on the team wrote to them. Taps on website links aren&apos;t counted: WhatsApp doesn&apos;t
+        report them.
       </P>
       {ctx.can("list:write") && (
         <P>
-          <Ui>Save clickers…</Ui> saves those same people, for the whole campaign, as a contact list you can send a follow-up campaign to.
+          <Ui>Save clickers…</Ui> saves the <b>Flow only</b> people, for the whole campaign, as a contact list you can send a follow-up campaign to.
           Opted-out patients are left out.
         </P>
       )}

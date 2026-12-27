@@ -11,7 +11,7 @@ const people = (n: number) => `${n.toLocaleString()} ${n === 1 ? "person" : "peo
 /**
  * Save the people who tapped one of the campaign's buttons but never went to
  * the call center as a contact list — the same people as the export's
- * "Clicked, no call center" sheet for the whole campaign, minus opt-outs.
+ * "Flow only (browsed)" people for the whole campaign, minus opt-outs.
  */
 export function CampaignClickedListDialog({ campaignId, onClose }: { campaignId: number; onClose: () => void }) {
   const router = useRouter();
