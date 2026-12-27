@@ -1222,7 +1222,9 @@ export interface SupervisionFlowState {
 
 // waiting = started waiting in the last 24h; cold = waiting longer than that.
 // unread = patient messages nobody on the team has opened yet.
-export type SupervisionFilter = "waiting" | "unread" | "cold" | "halfway" | "follow_up" | "all";
+// browsed = tapped our buttons but never wanted a person; asked_agent = tapped
+// "Contact us" or was handed over by the flow.
+export type SupervisionFilter = "waiting" | "unread" | "cold" | "halfway" | "browsed" | "asked_agent" | "follow_up" | "all";
 
 // The same patient's chat on another line (the list shows one row per patient).
 export interface SupervisionOtherChat {

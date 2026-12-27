@@ -10,7 +10,7 @@ const supervision: DocPage = {
   group: GROUP,
   icon: Eye,
   description: "Who's waiting, what every agent is doing, every chat",
-  keywords: "supervision kpi waiting sla response time agent board gone cold dropped halfway hand over",
+  keywords: "supervision kpi waiting sla response time agent board gone cold dropped halfway asked for an agent just browsed clicked buttons hand over",
   visible: (ctx) => ctx.can("team:supervise"),
   body: (ctx) => (
     <>
@@ -47,7 +47,10 @@ const supervision: DocPage = {
       <H>The chat list and detail</H>
       <Bullets
         items={[
-          <>Tabs: <Ui>Waiting</Ui>, <Ui>Gone cold</Ui>, <Ui>Dropped halfway</Ui>, <Ui>Follow up</Ui>, <Ui>All chats</Ui>. One row per patient, with &ldquo;Also on &lt;line&gt;&rdquo; when they wrote to several lines.</>,
+          <>Tabs: <Ui>Waiting</Ui>, <Ui>Unread</Ui>, <Ui>Gone cold</Ui>, <Ui>Asked for an agent</Ui>, <Ui>Just browsed</Ui>, <Ui>Dropped halfway</Ui>, <Ui>Follow up</Ui>, <Ui>All chats</Ui>. One row per patient, with &ldquo;Also on &lt;line&gt;&rdquo; when they wrote to several lines.</>,
+          <><Ui>Asked for an agent</Ui>: tapped a button like &ldquo;Contact us&rdquo;, or a flow handed them to the team. <Ui>Just browsed</Ui>:
+            tapped buttons, never asked for an agent, and nobody on the team wrote to them. Both look at the patient&apos;s latest visit
+            (since the last campaign they got).</>,
           <>Click a row for the detail: latest messages, response timeline, flow progress, notes and history, with{" "}
             <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,
           <>To reassign a chat or add a note, it must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,

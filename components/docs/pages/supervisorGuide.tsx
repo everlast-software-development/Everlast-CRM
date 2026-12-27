@@ -71,8 +71,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 8.3, y: 64.1, lx: 50, ly: 72,
     label: { en: "Chat lists", ar: "قوائم المحادثات" },
     more: {
-      en: "Waiting, Unread, Gone cold (waiting over 24 hours), Dropped halfway, Follow up and All chats. A green number on a chat is its unread messages. Click a chat to see it in full on the right.",
-      ar: "Waiting، وUnread، وGone cold (انتظار أكثر من 24 ساعة)، وDropped halfway، وFollow up، وAll chats. الرقم الأخضر على المحادثة هو عدد رسائلها غير المقروءة. اضغط على محادثة لعرضها كاملة على اليمين.",
+      en: "Waiting, Unread, Gone cold (waiting over 24 hours), Asked for an agent (tapped “Contact us” or was handed over by a flow), Just browsed (tapped buttons, never asked for an agent, and nobody on the team wrote to them), Dropped halfway, Follow up and All chats. A green number on a chat is its unread messages. Click a chat to see it in full on the right.",
+      ar: "Waiting، وUnread، وGone cold (انتظار أكثر من 24 ساعة)، وAsked for an agent (ضغط على زر «تواصل معنا» أو حوّله الرد الآلي إلى الفريق)، وJust browsed (ضغط على الأزرار ولم يطلب التحدث مع موظف ولم يراسله أحد من الفريق)، وDropped halfway، وFollow up، وAll chats. الرقم الأخضر على المحادثة هو عدد رسائلها غير المقروءة. اضغط على محادثة لعرضها كاملة على اليمين.",
     },
   },
   {
