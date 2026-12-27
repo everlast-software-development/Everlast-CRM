@@ -1,5 +1,5 @@
 // One campaign as an Excel workbook: Summary, Recipients (one row each),
-// Clicked, Outcomes, Failures and Replies. Data from GET /api/campaigns/:id/export.
+// Clicked, Clicked with no call center, Outcomes, Failures and Replies. Data from GET /api/campaigns/:id/export.
 // exceljs is large, so it's loaded only when someone exports.
 
 import type { CampaignExport } from "@/types";
@@ -53,6 +53,7 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   const read = rows.filter((r) => r.read).length;
   const replied = rows.filter((r) => r.repliedAt).length;
   const clicked = rows.filter((r) => r.clicked).length;
+  const clickedNoCallCenter = rows.filter((r) => r.clicked && !r.callCenter).length;
   const repliedInPeriod = period ? rows.filter((r) => (r.repliesInPeriod ?? 0) > 0).length : replied;
   const periodText = period ? `${period.from ?? "start"} to ${period.to ?? "today"} (Dubai days)` : "";
   const failed = rows.filter((r) => r.sendStatus === "FAILED").length + failedLater;
@@ -106,13 +107,14 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
     kv("Replied", replied, pct(replied, sent));
   }
   kv(period ? "Clicked a button in the period" : "Clicked a button", clicked, pct(clicked, sent));
+  kv("Clicked, no call center", clickedNoCallCenter, pct(clickedNoCallCenter, sent));
   kv("Failed (not delivered)", failed, pct(failed, sent));
   kv("Skipped (opted out / frequency limit)", skipped);
   if (pending) kv("Not sent yet", pending);
   kv("Charged by Meta", charged);
   kv("Opted out (as of today)", optedOutNow);
   sum.addRow([]);
-  sum.addRow([`Exported ${when(new Date().toISOString())} (Dubai time). Delivered and read are what Meta last reported; WhatsApp doesn't report a read when the person turned read receipts off. Clicks are taps on the campaign's and its flow's buttons and list options; WhatsApp doesn't report when a link button is opened.`]).font = { italic: true, color: { argb: "FF6B7280" } };
+  sum.addRow([`Exported ${when(new Date().toISOString())} (Dubai time). Delivered and read are what Meta last reported; WhatsApp doesn't report a read when the person turned read receipts off. Clicks are taps on the campaign's and its flow's buttons and list options; WhatsApp doesn't report when a link button is opened. "Call center" means they asked for the team, the automation handed them over, or a staff member wrote to them since the campaign.`]).font = { italic: true, color: { argb: "FF6B7280" } };
 
   // ── Recipients ──
   const ws = wb.addWorksheet("Recipients", { views: [{ state: "frozen", ySplit: 1, xSplit: 2 }] });
@@ -161,36 +163,43 @@ export async function downloadCampaignXlsx(data: CampaignExport) {
   ws.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
 
-  // ── Clicked: everyone who tapped a button or list option ──
-  const ck = wb.addWorksheet("Clicked", { views: [{ state: "frozen", ySplit: 1 }] });
-  ck.columns = [
-    { header: "Name", key: "name", width: 26 },
-    { header: "Phone", key: "phone", width: 17 },
-    { header: "Chart number", key: "chartNumber", width: 14 },
-    { header: "First click at", key: "firstClickAt", width: 17 },
-    { header: "Taps", key: "clicks", width: 7 },
-    { header: "Buttons tapped", key: "buttonsTapped", width: 60 },
-    ...(c.flow ? [{ header: "Flow status", key: "flowStatus", width: 13 }] : []),
-  ];
-  rows
-    .filter((r) => r.clicked)
-    .sort((a, b) => ((a.firstClickAt ?? "") < (b.firstClickAt ?? "") ? -1 : 1))
-    .forEach((r) =>
-      ck.addRow({
-        name: r.name,
-        phone: r.phone,
-        chartNumber: r.chartNumber,
-        firstClickAt: when(r.firstClickAt),
-        clicks: r.clicks,
-        buttonsTapped: r.buttonsTapped,
-        flowStatus: r.flowStatus ?? "",
-      }),
-    );
-  if (!clicked) ck.addRow({ name: "Nobody has tapped a button yet" });
-  ck.getColumn("phone").numFmt = "@";
-  ck.getColumn("chartNumber").numFmt = "@";
-  ck.getRow(1).font = { bold: true };
-  ck.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });
+  // ── Clicked: everyone who tapped a button or list option, then the same
+  // people without those who went to the call center ──
+  const clickedSheet = (title: string, people: typeof rows, nobody: string, showCallCenter: boolean) => {
+    const ck = wb.addWorksheet(title, { views: [{ state: "frozen", ySplit: 1 }] });
+    ck.columns = [
+      { header: "Name", key: "name", width: 26 },
+      { header: "Phone", key: "phone", width: 17 },
+      { header: "Chart number", key: "chartNumber", width: 14 },
+      { header: "First click at", key: "firstClickAt", width: 17 },
+      { header: "Taps", key: "clicks", width: 7 },
+      { header: "Buttons tapped", key: "buttonsTapped", width: 60 },
+      ...(showCallCenter ? [{ header: "Call center", key: "callCenter", width: 12 }] : []),
+      ...(c.flow ? [{ header: "Flow status", key: "flowStatus", width: 13 }] : []),
+    ];
+    [...people]
+      .sort((a, b) => ((a.firstClickAt ?? "") < (b.firstClickAt ?? "") ? -1 : 1))
+      .forEach((r) =>
+        ck.addRow({
+          name: r.name,
+          phone: r.phone,
+          chartNumber: r.chartNumber,
+          firstClickAt: when(r.firstClickAt),
+          clicks: r.clicks,
+          buttonsTapped: r.buttonsTapped,
+          callCenter: yesNo(r.callCenter),
+          flowStatus: r.flowStatus ?? "",
+        }),
+      );
+    if (!people.length) ck.addRow({ name: nobody });
+    ck.getColumn("phone").numFmt = "@";
+    ck.getColumn("chartNumber").numFmt = "@";
+    ck.getRow(1).font = { bold: true };
+    ck.getRow(1).eachCell((cell) => { cell.fill = HEADER_FILL; });
+    ck.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ck.columnCount } };
+  };
+  clickedSheet("Clicked", rows.filter((r) => r.clicked), "Nobody has tapped a button yet", true);
+  clickedSheet("Clicked, no call center", rows.filter((r) => r.clicked && !r.callCenter), "Nobody: everyone who clicked went to the call center, or nobody clicked", false);
 
   // ── Outcomes ──
   const counts = new Map<string, number>();

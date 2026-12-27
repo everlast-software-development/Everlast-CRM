@@ -780,6 +780,14 @@ export function apiExportCampaign(id: number, period?: { from: string; to: strin
   return apiFetch<{ success: boolean; data: import("@/types").CampaignExport }>(`/api/campaigns/${id}/export${q}`);
 }
 
+/** Count (dryRun) or save the people who clicked but never went to the call center as a contact list. */
+export function apiCampaignClickedList(id: number, body: { dryRun: true } | { name: string }) {
+  return apiFetch<{ success: boolean; data: import("@/types").CampaignClickedList }>(`/api/campaigns/${id}/clicked-list`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
 /** Replies, clicks and hand-offs within a period (Dubai days), in total and per day. */
 export function apiGetCampaignActivity(id: number, from: string, to: string) {
   return apiFetch<{ success: boolean; data: import("@/types").CampaignActivity }>(

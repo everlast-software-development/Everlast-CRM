@@ -10,6 +10,7 @@ import {
   Pencil,
   Repeat2,
   Download,
+  ListPlus,
 } from "lucide-react";
 import { CampaignResendDialog } from "@/components/CampaignResendDialog";
 import { CampaignRecipientsTable } from "@/components/CampaignRecipientsTable";
@@ -21,6 +22,7 @@ import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useToast } from "@/components/ui/toast";
 import { CampaignReplies } from "@/components/CampaignReplies";
 import { CampaignExportDialog } from "@/components/CampaignExportDialog";
+import { CampaignClickedListDialog } from "@/components/CampaignClickedListDialog";
 import CampaignCategoryBadge from "@/components/CampaignCategoryBadge";
 import { useCampaignReview } from "@/components/CampaignApprovalDialogs";
 import { getSocket } from "@/lib/socket";
@@ -106,6 +108,7 @@ export default function CampaignDetailPage() {
   const [resendOpen, setResendOpen] = useState(false);
   // The export dialog asks for the period first.
   const [exportOpen, setExportOpen] = useState(false);
+  const [clickersOpen, setClickersOpen] = useState(false);
   const { can, me } = useCurrentUser();
   const canSend = can("campaign:send");
 
@@ -250,6 +253,18 @@ export default function CampaignDetailPage() {
               Export
             </button>
           )}
+          {/* Who clicked but never went to the call center, as a contact list. */}
+          {can("list:write") && campaign.startedAt && (
+            <button
+              type="button"
+              onClick={() => setClickersOpen(true)}
+              title="Save the people who tapped a button but never went to the call center as a contact list"
+              className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 px-4 py-2 rounded-xl transition-colors shrink-0 cursor-pointer"
+            >
+              <ListPlus className="w-4 h-4" />
+              Save clickers…
+            </button>
+          )}
           {/* Resend: marketing and admins, once the campaign is finished. */}
           {can("campaign:write") && (campaign.status === "COMPLETED" || campaign.status === "CANCELLED") && (
             <button
@@ -263,6 +278,7 @@ export default function CampaignDetailPage() {
           )}
         </div>
         {resendOpen && <CampaignResendDialog campaign={campaign} onClose={() => setResendOpen(false)} />}
+        {clickersOpen && <CampaignClickedListDialog campaignId={campaign.id} onClose={() => setClickersOpen(false)} />}
         {exportOpen && (
           <CampaignExportDialog
             campaignId={campaign.id}

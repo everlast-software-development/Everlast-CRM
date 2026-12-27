@@ -1839,6 +1839,8 @@ export interface CampaignExport {
     clicks: number;
     /** The titles tapped, in order ("A → B"). */
     buttonsTapped: string;
+    /** Asked for the team, was handed to it, or was written to by staff since the campaign reached them. */
+    callCenter: boolean;
     tags: string;
     outcome: string;
     sendStatus: string;
@@ -1858,6 +1860,17 @@ export interface CampaignExport {
     flowStatus: string | null;
     flowAnswers: string;
   }[];
+}
+
+// POST /api/campaigns/:id/clicked-list — who tapped a button but never went to
+// the call center. The dry run adds suggestedName; saving adds the list.
+export interface CampaignClickedList {
+  clicked: number;
+  callCenter: number;
+  optedOut: number;
+  total: number;
+  suggestedName?: string;
+  list?: { id: number; name: string };
 }
 
 // GET /api/campaigns/:id/activity — one period of a campaign, Dubai days.
