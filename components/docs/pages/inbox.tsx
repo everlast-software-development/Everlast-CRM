@@ -509,6 +509,13 @@ const ownership: DocPage = {
                     )]
                   : []),
               t(
+                <><b>Resolving a chat unassigns it.</b> Click <Ui>Resolve</Ui> when the matter is closed: the chat leaves Waiting and
+                  your list, and nobody owns it. If the patient writes again it reopens and is given out like a new chat, so it may go
+                  to a different agent.</>,
+                <><b>إنهاء المحادثة يلغي إسنادها.</b> اضغط <Ui>Resolve</Ui> عند انتهاء الموضوع: تخرج المحادثة من Waiting ومن قائمتك
+                  ولا يبقى لها صاحب. إذا كتب المريض مرة أخرى تُفتح من جديد وتُوزَّع كمحادثة جديدة، فقد تذهب لموظف آخر.</>,
+              ),
+              t(
                 <>If a colleague changed the owner a moment before you, you&apos;re told who has it now. Nothing is overwritten.</>,
                 <>إذا غيّر زميل صاحب المحادثة قبلك بلحظة، يظهر لك من استلمها. لا يُلغى تغيير أحد.</>,
               ),

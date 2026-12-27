@@ -195,7 +195,12 @@ export function useConversations(
       setConversations((prev) =>
         prev.map((c) =>
           String(payload.conversationId) === String(c.id ?? c._id)
-            ? { ...c, status: payload.status as "OPEN" | "PENDING" | "RESOLVED" }
+            ? ({
+                ...c,
+                status: payload.status as "OPEN" | "PENDING" | "RESOLVED",
+                // Resolving also ends the wait, so reopening it doesn't bring an old timer back.
+                ...(payload.status === "RESOLVED" ? { awaitingReplySince: null } : {}),
+              } as Conversation)
             : c
         )
       );

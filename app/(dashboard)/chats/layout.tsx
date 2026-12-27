@@ -290,7 +290,12 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
   // just narrow whatever page(s) are already loaded. Ordering (unread pinned
   // above read, newest-first within each group) is guaranteed by the hook
   // itself at every point the list is built, so filtering here preserves it.
+  //
+  // The open chat stays loaded even when it no longer belongs to the view (the
+  // thread needs it), but once resolved it leaves the work lists at once.
+  const workList = view === "mine" || view === "unassigned" || view === "waiting" || view === "campaign_replies";
   const searched = conversations.filter((c) => {
+    if (workList && c.status === "RESOLVED" && String(c.id ?? c._id) === activeId) return false;
     if (activeFilter === "Unread") return c.unreadCount > 0;
     if (activeFilter === "Window closed") return isWindowClosed(c.lastCustomerMessageAt);
     return true;

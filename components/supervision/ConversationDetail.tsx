@@ -450,7 +450,8 @@ function describeHistory(h: SupervisionTimeline["history"][number]): string {
     case "conversation.status_changed": {
       const s = str(d.status);
       const reason = str(d.reason);
-      return `set status to ${s ? s.toLowerCase() : "—"}${reason ? ` (${reason})` : ""}`;
+      const from = str(d.previousAgentUsername);
+      return `set status to ${s ? s.toLowerCase() : "—"}${reason ? ` (${reason})` : ""}${from ? ` and unassigned it from ${from}` : ""}`;
     }
     case "conversation.outcome_set": {
       const o = str(d.outcome);
