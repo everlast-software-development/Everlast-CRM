@@ -38,12 +38,20 @@ const inbox: DocPage = {
             head={[t("Tab", "التبويب"), t("Shows", "يعرض")]}
             rows={[
               [<Ui key="t">Waiting</Ui>, t(
-                `Patients who need a reply and have no agent, or whose agent is offline. The longest wait is first. ${ctx.can("team:supervise")
+                `Patients who need a reply and have no agent, or whose agent is offline, and who last wrote less than 24 hours ago. The longest wait is first. ${ctx.can("team:supervise")
                   ? "Agents see this list but can't open the chats: assign them on Supervision."
                   : "You can see who they are, but the chats open only for the agent they are given to."}`,
-                `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل. الأطول انتظاراً أولاً. ${ctx.can("team:supervise")
+                `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل، وآخر رسالة منهم قبل أقل من 24 ساعة. الأطول انتظاراً أولاً. ${ctx.can("team:supervise")
                   ? "يرى الموظفون هذه القائمة ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
                   : "يمكنك رؤية من هم، لكن المحادثة تُفتح فقط للموظف الذي تُسند إليه."}`,
+              )],
+              [<Ui key="t">After 24h</Ui>, t(
+                `The same patients, once 24 hours have passed since their last message. WhatsApp then allows only a template. ${ctx.can("team:supervise")
+                  ? "Nobody gets these automatically: send a template, assign them, or resolve them."
+                  : "A supervisor takes care of them."}`,
+                `نفس المرضى بعد مرور 24 ساعة على آخر رسالة منهم. عندها يسمح WhatsApp بإرسال قالب فقط. ${ctx.can("team:supervise")
+                  ? "لا تُسند تلقائياً لأحد: أرسل قالباً، أو أسندها، أو أنهها."
+                  : "يتولى المشرف أمرهم."}`,
               )],
               ...(ctx.role === "ADMIN"
                 ? []

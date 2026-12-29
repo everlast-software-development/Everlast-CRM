@@ -29,11 +29,11 @@ function formatTime(iso: string): string {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-// The row's content: a link to the chat, or only information when the chat is in
-// Waiting and this person can't open it.
+// The row's content: a link to the chat, or only information when the chat has
+// no agent and this person can't open it.
 function RowBody({ href, locked, className, children }: { href: string; locked: boolean; className: string; children: ReactNode }) {
   return locked
-    ? <div className={className} title="In Waiting. The chat opens for the agent it is given to.">{children}</div>
+    ? <div className={className} title="No agent has this chat. It opens for the agent it is given to.">{children}</div>
     : <Link href={href} className={className}>{children}</Link>;
 }
 
@@ -74,7 +74,8 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
   const lastBy = c.lastSenderType === "BOT" ? "⚡ " : c.lastSenderType === "AGENT" ? (c.assignedAgent && !mine ? "Team: " : "You: ") : "";
   const tapped = browsing ? c.lastTap ?? null : view === "mine" ? tapSinceReply(c) : null;
   const time = browsing ? c.lastTapAt ?? c.browsingAt ?? c.lastMessageAt : c.lastMessageAt;
-  const inWaiting = view === "waiting" || locked;
+  const needsPerson = view === "waiting" || view === "after_24h";
+  const inWaiting = needsPerson || locked;
   const reason = inWaiting ? waitingReason(c) : null;
 
   return (
@@ -161,7 +162,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
                 {reason}
               </span>
             )}
-            {(view === "waiting" || browsing) && c.interest && c.interest !== tapped && (
+            {(needsPerson || browsing) && c.interest && c.interest !== tapped && (
               <span className={`${CHIP} bidi-line max-w-[170px] truncate bg-brand-50 text-brand-fg border-brand-200`} title={`Interested in ${c.interest}`}>{c.interest}</span>
             )}
             {browsing && c.lastCampaign && (

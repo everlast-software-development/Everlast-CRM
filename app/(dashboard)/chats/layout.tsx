@@ -16,7 +16,8 @@ import { homePathFor } from "@/lib/permissions";
 import { ConversationsContext } from "@/components/ConversationsContext";
 import { ChatFilterBar, useChatFilterOptions } from "@/components/inbox/ChatFilterBar";
 import { ChatRow } from "@/components/inbox/ChatRow";
-import type { ChatFilters, Conversation, ConversationCounts, ConversationView } from "@/types";
+import type { ChatFilters, Conversation, ConversationCounts, ConversationView, FilterPlace } from "@/types";
+import { isWindowClosed } from "@/lib/messagingWindow";
 import type { InboxConversation } from "@/lib/chatOutcome";
 
 const getId = (c: Conversation) => String(c.id ?? c._id);
@@ -83,22 +84,24 @@ const LIST_WIDTH_KEY = "inbox.listWidth";
 // Agents answer the chats given to them and only see who is in Waiting;
 // supervisors give those out. Admins never own chats, so they have no "My chats".
 type Tab = { value: ConversationView; label: string; hint: string };
-const WAITING: Tab = { value: "waiting", label: "Waiting", hint: "Patients who need a person and have nobody" };
+const WAITING: Tab = { value: "waiting", label: "Waiting", hint: "Patients who need a person and have nobody. You can still write to them freely" };
+const AFTER_24H: Tab = { value: "after_24h", label: "After 24h", hint: "Nobody answered them within 24 hours: only a template can be sent" };
 const MINE: Tab = { value: "mine", label: "My chats", hint: "Your patients, until you resolve their chats" };
 const BROWSING: Tab = { value: "browsing", label: "Browsing", hint: "People only tapping buttons: you can offer them something" };
 const FOLLOW_UPS: Tab = { value: "follow_ups", label: "Follow-ups", hint: "Chats with a date to get back to them" };
 const ALL: Tab = { value: "all", label: "All", hint: "Every chat on this line, resolved ones too" };
-const AGENT_TABS = [MINE, WAITING, BROWSING, FOLLOW_UPS, ALL];
-const SUPERVISOR_TABS = [WAITING, MINE, BROWSING, FOLLOW_UPS, ALL];
-const ADMIN_TABS = [WAITING, ALL, BROWSING, FOLLOW_UPS];
+const AGENT_TABS = [MINE, WAITING, AFTER_24H, BROWSING, FOLLOW_UPS, ALL];
+const SUPERVISOR_TABS = [WAITING, AFTER_24H, MINE, BROWSING, FOLLOW_UPS, ALL];
+const ADMIN_TABS = [WAITING, AFTER_24H, ALL, BROWSING, FOLLOW_UPS];
 
 // Each tab's number, and how loud it is: patients waiting for this person, and
 // follow-ups due, are work to do now; the others are only counted.
 const QUIET = "text-gray-500";
 function tabCount(view: ConversationView, counts: ConversationCounts | null, supervises: boolean): { n: number; tone: string; title: string } {
-  const n = { waiting: counts?.waiting, mine: counts?.mine_needs_reply, browsing: counts?.browsing, follow_ups: counts?.follow_ups_due, all: counts?.all }[view] ?? 0;
+  const n = { waiting: counts?.waiting, after_24h: counts?.after_24h, mine: counts?.mine_needs_reply, browsing: counts?.browsing, follow_ups: counts?.follow_ups_due, all: counts?.all }[view] ?? 0;
   const s = n === 1 ? "" : "s";
   if (view === "waiting") return { n, tone: supervises ? "bg-amber-100 text-amber-700" : QUIET, title: `${n} patient${s} waiting for an agent` };
+  if (view === "after_24h") return { n, tone: supervises ? "bg-red-100 text-red-700" : QUIET, title: `${n} patient${s} nobody answered within 24 hours` };
   if (view === "mine") return { n, tone: "bg-brand-200 text-brand-fg", title: `${n} of your chats need${n === 1 ? "s" : ""} a reply` };
   if (view === "follow_ups") return { n, tone: "bg-red-500 text-white", title: `${n} follow-up${s} due now` };
   return { n, tone: QUIET, title: view === "all" ? `${n} chat${s} on this line` : `${n} browsing` };
@@ -151,6 +154,7 @@ function emptyText(view: ConversationView, searching: boolean, filtered: boolean
   if (searching) return "No chat matches that name or number";
   if (filtered) return "No chat matches these filters";
   if (view === "waiting") return "Nobody is waiting for a reply";
+  if (view === "after_24h") return "Nobody was left without an answer for 24 hours";
   if (view === "mine") return "No chats of yours are open. The patients given to you show here.";
   if (view === "browsing") return "Nobody is browsing right now";
   if (view === "follow_ups") return "No follow-ups. Set one with the Follow up button at the top of a chat.";
@@ -166,7 +170,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
   // Agents start with their own chats, supervisors with whoever is waiting.
   const [picked, setView] = useState<ConversationView | null>(null);
   const view: ConversationView = picked ?? (supervises ? "waiting" : "mine");
-  const [filters, setFilters] = useState<{ waiting: ChatFilters; browsing: ChatFilters }>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
+  const [filters, setFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, after_24h: NO_FILTERS, browsing: NO_FILTERS });
   const [search, setSearch] = useState("");
   // My chats: the ones ticked to resolve.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -175,9 +179,9 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
 
   const activeId = pathname.startsWith("/chats/") ? pathname.split("/chats/")[1] : null;
   const searching = search.trim() !== "";
-  const filterPlace = !searching && (view === "waiting" || view === "browsing") ? view : null;
+  const filterPlace = !searching && (view === "waiting" || view === "after_24h" || view === "browsing") ? view : null;
   const viewFilters = filterPlace ? filters[filterPlace] : NO_FILTERS;
-  const { conversations, openChat, openChatMissing, loading, loadingMore, hasMore, loadMore, refresh, markRead } =
+  const { conversations: listed, openChat, openChatMissing, loading, loadingMore, hasMore, loadMore, refresh, markRead } =
     useConversations({ view, filters: viewFilters, search, openId: activeId });
   const counts = useConversationCounts();
   const filterOptions = useChatFilterOptions(filterPlace, apiGetChatFilterOptions);
@@ -187,6 +191,8 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  // A patient whose 24 hours run out while Waiting is on screen leaves it.
+  const conversations = view === "waiting" && !searching ? listed.filter((c) => !isWindowClosed(c.lastCustomerMessageAt, now)) : listed;
   const canUseInbox = can("conversation:write");
   // The "+" beside Inbox: add a contact and open their chat (like WhatsApp Web's new chat).
   const canAddContact = can("contact:write");
@@ -414,7 +420,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
             role="tablist"
             aria-label="Inbox view"
             className="grid gap-1 px-3 pb-2.5 mb-3 border-b border-gray-100"
-            style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${tabs.length === 4 ? 140 : 96}px, 1fr))` }}
+            style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${96}px, 1fr))` }}
           >
             {tabs.map((v) => {
               const active = view === v.value && !searching;
@@ -454,10 +460,10 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
           )}
 
           {/* Agents can't open these: said once, above the list. */}
-          {view === "waiting" && !searching && !supervises && (
+          {(view === "waiting" || view === "after_24h") && !searching && !supervises && (
             <p className="mx-4 mb-3 flex items-start gap-2 rounded-xl bg-gray-50 px-3 py-2 text-[12px] leading-snug text-gray-500">
               <Lock className="w-3.5 h-3.5 mt-px shrink-0" />
-              You can see who is waiting. A chat opens for the agent it is given to, in their My chats.
+              {view === "waiting" ? "You can see who is waiting." : "A supervisor takes care of these: only a template can be sent."} A chat opens for the agent it is given to, in their My chats.
             </p>
           )}
 

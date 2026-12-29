@@ -225,8 +225,8 @@ export function apiGetConversation(id: string | number) {
   return apiFetch<{ success: boolean; data: import("@/types").Conversation }>(`/api/conversations/${id}`);
 }
 
-/** The campaigns and interests the chats in Waiting / Browsing have. */
-export function apiGetChatFilterOptions(view: "waiting" | "browsing") {
+/** The campaigns and interests the chats on a tab have. */
+export function apiGetChatFilterOptions(view: import("@/types").FilterPlace) {
   return apiFetch<{ success: boolean; data: import("@/types").ChatFilterOptions }>(`/api/conversations/filter-options?view=${view}`);
 }
 
@@ -1281,7 +1281,7 @@ export function apiGetSupervisionCounts(params: { agentId?: number; numberId?: n
   );
 }
 
-export function apiGetSupervisionFilterOptions(filter: "waiting" | "browsing", numberId?: number) {
+export function apiGetSupervisionFilterOptions(filter: import("@/types").FilterPlace, numberId?: number) {
   const q = new URLSearchParams({ filter, ...(numberId ? { numberId: String(numberId) } : {}) });
   return apiFetch<{ success: boolean; data: import("@/types").ChatFilterOptions }>(
     `/api/supervision/filter-options?${q}`, {}, { numberScoped: false },

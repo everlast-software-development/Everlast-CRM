@@ -7,7 +7,7 @@ import { Eye, FileText, MessagesSquare, MonitorPlay, RefreshCw } from "lucide-re
 import { apiGetSupervisionConversations, apiGetSupervisionCounts, apiGetSupervisionFilterOptions, apiGetSupervisionOverview, apiSupervisionAssign } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { homePathFor } from "@/lib/permissions";
-import type { ChatFilters, SupervisionConversation, SupervisionFilter, SupervisionOverview } from "@/types";
+import type { ChatFilters, SupervisionConversation, SupervisionFilter, SupervisionOverview, FilterPlace } from "@/types";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { useToast } from "@/components/ui/toast";
@@ -99,9 +99,9 @@ function SupervisionScreen() {
     const f = params.get("filter");
     return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "waiting";
   });
-  // The filters inside Waiting and Browsing.
-  const [chatFilters, setChatFilters] = useState<{ waiting: ChatFilters; browsing: ChatFilters }>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
-  const filterPlace = filter === "waiting" || filter === "browsing" ? filter : null;
+  // The filters inside Waiting, After 24h and Browsing.
+  const [chatFilters, setChatFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, after_24h: NO_FILTERS, browsing: NO_FILTERS });
+  const filterPlace = filter === "waiting" || filter === "after_24h" || filter === "browsing" ? filter : null;
   const activeFilters = filterPlace ? chatFilters[filterPlace] : NO_FILTERS;
   const filtered = Object.keys(activeFilters).length > 0;
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
@@ -320,7 +320,7 @@ function SupervisionScreen() {
     return a ? `${personName(a)}’s chats` : "One agent’s chats";
   }, [agentFilter, overview]);
 
-  const loadOptions = useCallback((place: "waiting" | "browsing") => apiGetSupervisionFilterOptions(place, numberId), [numberId]);
+  const loadOptions = useCallback((place: FilterPlace) => apiGetSupervisionFilterOptions(place, numberId), [numberId]);
   const filterOptions = useChatFilterOptions(filterPlace, loadOptions);
 
   const slaMinutes = overview?.slaMinutes ?? 30;
@@ -329,7 +329,7 @@ function SupervisionScreen() {
   // An agent's card opens their chats; the other tabs hold nobody's.
   const pickAgent = (a: AgentFilter) => {
     setAgentFilter(a);
-    if (a !== null && (filter === "waiting" || filter === "browsing" || filter === "resolved")) setFilter("with_agents");
+    if (a !== null && (filter === "waiting" || filter === "after_24h" || filter === "browsing" || filter === "resolved")) setFilter("with_agents");
   };
   const refreshNow = () => setRefreshKey((k) => k + 1);
 

@@ -117,8 +117,8 @@ const assigning: DocPage = {
           <>With nobody online, patients stay in <Ui>Waiting</Ui>. When agents come online they get one each, the longest wait first, and
             the next one as they answer.</>,
           <>If an agent is offline for five minutes, the patients waiting on them go to someone who is online.</>,
-          <>Patients who last wrote more than 24 hours ago aren’t given out: only a template can be sent to them. A supervisor assigns or
-            resolves them.</>,
+          <>Patients who last wrote more than 24 hours ago aren’t given out: only a template can be sent to them. They’re in{" "}
+            <Ui>After 24h</Ui>, where a supervisor assigns or resolves them.</>,
         ]}
       />
     </>

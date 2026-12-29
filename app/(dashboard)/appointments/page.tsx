@@ -12,8 +12,8 @@ import type { AppointmentStatusGroup, AppointmentsDay, ClinicAppointment } from 
 
 // The clinic's appointments for a day, read from Dok32 (read-only): who is
 // coming, when, with whom, where each stands in Dok32 — and who the
-// appointment confirmation message would go to (statuses Unconfirmed / No
-// answer, one message per phone). Supervisors and admins (appointment:read).
+// appointment reminder would go to (status "Confirmed - D", one message per
+// phone). Supervisors and admins (appointment:read).
 // Nothing is sent from this page and nothing is written to Dok32.
 
 const TZ = "Asia/Dubai";
@@ -162,7 +162,7 @@ export default function AppointmentsPage() {
             <Stat label="Appointments" value={s!.appointments} hint={`${s!.patients} patients`} />
             <Stat label="Confirmed" value={confirmed} hint={s!.appointments ? `${Math.round((confirmed / s!.appointments) * 100)}% of the day` : undefined} />
             <Stat label="Not confirmed yet" value={waiting} hint="Unconfirmed or No answer" tone={waiting > 0 ? "amber" : undefined} />
-            <Stat label="Would get the message" value={s!.messages} hint="One per phone, statuses Unconfirmed / No answer" icon={<Send className="w-3.5 h-3.5" />} />
+            <Stat label="Would get the message" value={s!.messages} hint="One per phone, only Confirmed - D" icon={<Send className="w-3.5 h-3.5" />} />
           </div>
 
           {/* Filters */}

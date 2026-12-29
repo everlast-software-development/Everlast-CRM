@@ -18,8 +18,8 @@ import type { AppointmentReminderPage, AppointmentReminderPreview, AppointmentRe
 
 // Automated messages (admins): messages the CRM sends by itself. For now the
 // appointment reminder: ONE Utility template, sent 48 hours and/or 24 hours
-// before each Dok32 appointment (only the timing differs). A patient's Confirm
-// sets the appointment to "Confirmed - W" in Dok32; Reschedule goes to an agent
+// before each "Confirmed - D" appointment in Dok32 (only the timing differs). A
+// patient's Confirm is shown here and on Appointments; Reschedule goes to an agent
 // (the API's utils/appointmentReminder.js).
 
 const TZ = "Asia/Dubai";
@@ -91,7 +91,7 @@ export default function AutomationsPage() {
 
         <SectionCard
           title="Appointment reminder"
-          description="One reminder message, sent 48 hours and/or 24 hours before each Dok32 appointment that's still Unconfirmed or No answer (one per phone). A reminder due in quiet hours (21:00–09:00) goes earlier. When the patient taps Confirm, the appointment becomes “Confirmed - W” in Dok32."
+          description="One reminder message, sent 48 hours and/or 24 hours before each appointment marked “Confirmed - D” in Dok32 (one per phone). A reminder due in quiet hours (21:00–09:00) goes earlier. When the patient taps Confirm, it shows here and on Appointments; the appointment stays “Confirmed - D” in Dok32."
         >
           <div className="space-y-6">
             {/* Who + line */}
@@ -100,7 +100,7 @@ export default function AutomationsPage() {
               <div className="grid sm:grid-cols-2 gap-2.5">
                 {[
                   { v: "test" as const, title: "Test: staff test phones only", sub: page.testPhones.length ? `Only appointments whose phone is a test phone (${page.testPhones.length} set in Settings → Campaign safety).` : "Add your phone in Settings → Campaign safety → Test phones, and make a dummy appointment for it." },
-                  { v: "live" as const, title: "Live: every patient", sub: "Every appointment that's Unconfirmed or No answer in Dok32." },
+                  { v: "live" as const, title: "Live: every patient", sub: "Every appointment marked “Confirmed - D” in Dok32." },
                 ].map((o) => (
                   <label key={o.v} className={`flex gap-3 p-3.5 rounded-xl cursor-pointer ${draft.mode === o.v ? "border-2 border-brand bg-brand/5" : "border border-gray-200 hover:bg-gray-50"}`}>
                     <input type="radio" name="mode" checked={draft.mode === o.v} onChange={() => set({ mode: o.v })} className="mt-1 accent-[#2f5540]" />
@@ -175,7 +175,7 @@ export default function AutomationsPage() {
                           {template.buttons.map((b, i) => (
                             <p key={i} className="text-center text-[12px] text-sky-600 font-medium">
                               {b.title}
-                              {(b.type ?? "QUICK_REPLY") === "QUICK_REPLY" && i < 2 && <span className="text-gray-400 font-normal">{i === 0 ? " · Confirmed - W in Dok32" : " · to an agent"}</span>}
+                              {(b.type ?? "QUICK_REPLY") === "QUICK_REPLY" && i < 2 && <span className="text-gray-400 font-normal">{i === 0 ? " · confirmed by the patient" : " · to an agent"}</span>}
                             </p>
                           ))}
                         </div>
@@ -225,12 +225,12 @@ export default function AutomationsPage() {
               <label className="block">
                 <span className={labelCls}>Reply after Confirm</span>
                 <textarea value={draft.confirmReply} onChange={(e) => set({ confirmReply: e.target.value })} rows={4} dir="auto" className={inputCls} />
-                <span className="block text-[11.5px] text-gray-400 mt-1">The appointment also becomes “Confirmed - W” in Dok32 (if it&apos;s still Unconfirmed or No answer).</span>
+                <span className="block text-[11.5px] text-gray-400 mt-1">The appointment stays “Confirmed - D” in Dok32.</span>
               </label>
               <label className="block">
                 <span className={labelCls}>Reply after Reschedule</span>
                 <textarea value={draft.rescheduleReply} onChange={(e) => set({ rescheduleReply: e.target.value })} rows={4} dir="auto" className={inputCls} />
-                <span className="block text-[11.5px] text-gray-400 mt-1">The chat then goes to an agent, with a note saying which appointment.</span>
+                <span className="block text-[11.5px] text-gray-400 mt-1">Sent when the chat goes to an agent, with a note saying which appointment.</span>
               </label>
             </div>
 
@@ -278,7 +278,8 @@ export default function AutomationsPage() {
                 </thead>
                 <tbody>
                   {page.recent.map((r) => {
-                    const dok32 = (r.details as { dok32?: { changed?: boolean; reason?: string } } | null)?.dok32;
+                    const moved = (r.details as { reschedule?: { movedTo?: string | null; open?: boolean } } | null)?.reschedule;
+                    const dok32 = (r.details as { dok32?: { changed?: boolean; already?: string; reason?: string } } | null)?.dok32;
                     return (
                       <tr key={r.id} className="border-t border-gray-50 align-top">
                         <td className="px-3 py-2 whitespace-nowrap text-gray-500">{fmt(r.createdAt)}{r.test && <span className="ml-1 text-[10.5px] text-sky-600">test</span>}</td>
@@ -295,9 +296,14 @@ export default function AutomationsPage() {
                         </td>
                         <td className="px-3 py-2">
                           {r.response === "CONFIRMED" ? <span className="text-emerald-700 font-semibold">Confirmed</span> : r.response === "RESCHEDULE" ? <span className="text-amber-700 font-semibold">Reschedule</span> : <span className="text-gray-300">—</span>}
+                          {r.response === "RESCHEDULE" && moved && (moved.movedTo || moved.open) && (
+                            <span className={`block text-[11px] ${moved.movedTo ? "text-emerald-700" : "text-gray-400"}`}>
+                              {moved.movedTo ? `Moved in Dok32 to ${moved.movedTo}` : "Choosing a new time"}
+                            </span>
+                          )}
                           {r.response === "CONFIRMED" && dok32 && (
-                            <span className={`block text-[11px] ${dok32.changed ? "text-emerald-700" : "text-amber-700"}`} title={dok32.reason}>
-                              {dok32.changed ? "Dok32: Confirmed - W" : `Dok32 not changed: ${dok32.reason ?? ""}`}
+                            <span className={`block text-[11px] ${dok32.changed ? "text-emerald-700" : dok32.already ? "text-gray-400" : "text-amber-700"}`} title={dok32.reason}>
+                              {dok32.changed ? "Dok32: Confirmed - W" : dok32.already ? `Dok32: ${dok32.already}` : `Dok32 not changed: ${dok32.reason ?? ""}`}
                             </span>
                           )}
                         </td>

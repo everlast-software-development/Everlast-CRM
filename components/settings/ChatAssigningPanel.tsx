@@ -116,7 +116,7 @@ export function ChatAssigningPanel() {
               <li>Agents on a break or offline get nothing. Supervisors and admins are never given chats automatically.</li>
               <li>With nobody online, patients stay in Waiting. When agents come online they get one each, the longest wait first, then the next as they answer.</li>
               <li>An agent who goes offline for 5 minutes with patients waiting: those patients go to another online agent.</li>
-              <li>Patients who last wrote more than 24 hours ago are left in Waiting for a supervisor: only a template can be sent to them.</li>
+              <li>Patients who last wrote more than 24 hours ago are in After 24h, for a supervisor: only a template can be sent to them.</li>
             </ul>
           </div>
 

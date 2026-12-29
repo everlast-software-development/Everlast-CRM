@@ -25,6 +25,8 @@ const longestWait = (a: InboxConversation, b: InboxConversation) => {
 };
 const ORDER: Record<ConversationView, (a: InboxConversation, b: InboxConversation) => number> = {
   waiting: longestWait,
+  // Whoever just passed the 24 hours first.
+  after_24h: (a, b) => at(b.lastCustomerMessageAt, 0) - at(a.lastCustomerMessageAt, 0),
   // Those the patient is waiting in first, then the quiet ones.
   mine: (a, b) => longestWait(a, b) || newest(a, b),
   browsing: (a, b) => at(b.browsingAt, 0) - at(a.browsingAt, 0),

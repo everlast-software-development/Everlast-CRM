@@ -12,6 +12,7 @@ import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, 
 // The same places as the inbox's tabs, for the whole team.
 export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
   { value: "waiting", label: "Waiting" },
+  { value: "after_24h", label: "After 24h" },
   { value: "with_agents", label: "With agents" },
   { value: "browsing", label: "Browsing" },
   { value: "follow_up", label: "Follow-ups" },
@@ -20,7 +21,8 @@ export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
 ];
 
 const EMPTY: Record<SupervisionFilter, { title: string; sub: string }> = {
-  waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here." },
+  waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here for 24 hours." },
+  after_24h: { title: "Nobody was missed.", sub: "Patients nobody answered within 24 hours show here. Only a template can be sent to them." },
   with_agents: { title: "No open chats with agents.", sub: "Chats an agent has, until they resolve them, show here." },
   browsing: { title: "Nobody is browsing.", sub: "People who only tapped buttons, and were answered by a flow, show here." },
   follow_up: { title: "No follow-ups scheduled.", sub: "Chats an agent marked “Follow up” show here, soonest first." },
@@ -66,8 +68,9 @@ function Row({
   const prefix = c.lastSenderType ? SENDER_PREFIX[c.lastSenderType] : "";
   const browsing = filter === "browsing";
   // Too late to write to them without a template.
-  const windowClosed = browsing && isWindowClosed(c.lastCustomerMessageAt, now);
-  const reason = filter === "waiting" ? waitingReason(c) : null;
+  const needsPerson = filter === "waiting" || filter === "after_24h";
+  const windowClosed = (browsing || filter === "after_24h") && isWindowClosed(c.lastCustomerMessageAt, now);
+  const reason = needsPerson ? waitingReason(c) : null;
   // People who only tap buttons aren't unread work.
   const unread = browsing ? 0 : c.unreadCount;
   const preview = c.lastMessage ? messagePreview({ messageType: null, content: c.lastMessage }) : "";
@@ -159,7 +162,7 @@ function Row({
                 {reason}
               </span>
             )}
-            {(browsing || filter === "waiting") && c.interest && c.interest !== c.lastTap && (
+            {(browsing || needsPerson) && c.interest && c.interest !== c.lastTap && (
               <span title={`Interested in ${c.interest}`} className={`${REASON_CHIP} bidi-line max-w-[140px] truncate bg-brand-50 text-brand-fg border-brand-200`}>{c.interest}</span>
             )}
             {browsing && c.lastCampaign && (
@@ -323,7 +326,7 @@ export function ConversationList({
               {n !== undefined && (
                 <span
                   className={`shrink-0 text-[11.5px] font-semibold tabular-nums ${
-                    t.value === "waiting" && n > 0 ? "min-w-[20px] text-center px-1.5 rounded-full bg-amber-100 text-amber-700" : active ? "text-brand-fg" : n > 0 ? "text-gray-500" : "text-gray-300"
+                    t.value === "waiting" && n > 0 ? "min-w-[20px] text-center px-1.5 rounded-full bg-amber-100 text-amber-700" : t.value === "after_24h" && n > 0 ? "min-w-[20px] text-center px-1.5 rounded-full bg-red-100 text-red-700" : active ? "text-brand-fg" : n > 0 ? "text-gray-500" : "text-gray-300"
                   }`}
                 >
                   {n.toLocaleString("en-US")}

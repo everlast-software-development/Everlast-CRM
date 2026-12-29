@@ -24,7 +24,7 @@ const supervision: DocPage = {
       <Table
         head={["Card", "Shows"]}
         rows={[
-          ["Waiting", "Patients who need a reply and have no agent, or whose agent is offline: how many over 30 minutes, and the longest wait"],
+          ["Waiting", "Patients who need a reply and have no agent, or whose agent is offline: how many over 30 minutes, and the longest wait. In red, how many more nobody answered within 24 hours"],
           ["Waiting for their agent", "Patients waiting in a chat an online agent has"],
           ["Not resolved", "Answered and quiet, but the chat is still open with an agent"],
           ["Browsing", "Patients who only tapped campaign buttons, and how many dropped halfway through a flow today"],
@@ -49,13 +49,13 @@ const supervision: DocPage = {
       <H>The chat list and detail</H>
       <Bullets
         items={[
-          <>Tabs: <Ui>Waiting</Ui>, <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. One
+          <>Tabs: <Ui>Waiting</Ui>, <Ui>After 24h</Ui> (nobody answered in time, only a template can be sent), <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. One
             row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
           <>Filters under the tabs narrow <Ui>Waiting</Ui> (asked for an agent, new, came back, how long they’ve waited, campaign, closing
             soon) and <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
           <><b>Give chats to an agent:</b> tick them (the box above the list ticks every chat shown), press <Ui>Assign</Ui> and choose who.
             They get an alert. A chat that went to someone else a moment earlier stays there, and you’re told. Agents can’t open the chats
-            in Waiting, so anyone the app hasn’t given out is waiting for you.</>,
+            in Waiting, or <Ui>After 24h</Ui>, so anyone the app hasn’t given out is waiting for you.</>,
           <>Click a row for the detail: <b>Patient journey</b> (the campaign, each button they tapped with its time, when they asked for an
             agent, and who answered), latest messages, response timeline, flow progress, notes and history, with{" "}
             <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,

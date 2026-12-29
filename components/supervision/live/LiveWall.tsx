@@ -184,10 +184,11 @@ function KpiRow({ overview }: { overview: SupervisionOverview | null }) {
         }
       />
       <Kpi
-        label="Gone cold"
+        label="After 24h"
         icon={<Snowflake className="w-5 h-5" />}
-        value={k.goneCold}
-        sub={k.goneCold > 0 ? <span className="text-amber-700">Waiting over a day</span> : "None waiting over a day"}
+        value={k.after24h}
+        alert={k.after24h > 0}
+        sub={k.after24h > 0 ? <span className="text-red-700 font-semibold">Nobody answered in time</span> : "Nobody was missed"}
       />
       <Kpi
         label="Avg first response"
