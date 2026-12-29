@@ -1,32 +1,33 @@
 "use client";
 
-import { Search, StickyNote, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { MousePointerClick, Search, StickyNote, X } from "lucide-react";
 import type { SupervisionConversation, SupervisionFilter } from "@/types";
 import { Spinner } from "@/components/ui/spinner";
+import { waitingReason } from "@/lib/chatOutcome";
 import { FlowChip, NumberChip, OutcomeChip, WaitChip } from "./chips";
-import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, personInitials, personName, timeAgo } from "./format";
+import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, personName, timeAgo } from "./format";
 
+// The same places as the inbox's tabs, for the whole team.
 export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
   { value: "waiting", label: "Waiting" },
-  { value: "unread", label: "Unread" },
-  { value: "cold", label: "Gone cold" },
-  { value: "asked_agent", label: "Asked for an agent" },
-  { value: "browsed", label: "Just browsed" },
-  { value: "halfway", label: "Dropped halfway" },
-  { value: "follow_up", label: "Follow up" },
-  { value: "all", label: "All chats" },
+  { value: "with_agents", label: "With agents" },
+  { value: "browsing", label: "Browsing" },
+  { value: "follow_up", label: "Follow-ups" },
+  { value: "resolved", label: "Resolved" },
+  { value: "all", label: "All" },
 ];
 
-const EMPTY: Partial<Record<SupervisionFilter, { title: string; sub: string }>> = {
-  waiting: { title: "Nobody is waiting — nice.", sub: "Every patient who wrote in today has had a reply." },
-  unread: { title: "Nothing unread.", sub: "Chats with patient messages nobody on the team has opened yet show here." },
-  cold: { title: "Nothing has gone cold.", sub: "Patients still waiting a day after they wrote show here." },
-  asked_agent: { title: "Nobody asked for an agent.", sub: "Patients who tapped “Contact us”, or were handed to the team by a flow, show here." },
-  browsed: { title: "Nobody is just browsing.", sub: "Patients who tapped buttons but never asked for an agent, and nobody on the team wrote to, show here." },
-  halfway: { title: "Nobody dropped out of a flow.", sub: "Patients who stop or go quiet halfway through a flow show here." },
+const EMPTY: Record<SupervisionFilter, { title: string; sub: string }> = {
+  waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here." },
+  with_agents: { title: "No open chats with agents.", sub: "Chats an agent replied in, until they resolve them, show here." },
+  browsing: { title: "Nobody is browsing.", sub: "People who only tapped buttons, and were answered by a flow, show here." },
   follow_up: { title: "No follow-ups scheduled.", sub: "Chats an agent marked “Follow up” show here, soonest first." },
+  resolved: { title: "Nothing resolved yet.", sub: "Finished chats show here. One reopens if the patient writes again." },
   all: { title: "No chats here yet.", sub: "Conversations from every WhatsApp line show here." },
 };
+
+const REASON_CHIP = "text-[10.5px] font-semibold rounded px-1.5 py-px border whitespace-nowrap";
 
 const SENDER_PREFIX: Record<string, string> = { CUSTOMER: "Patient: ", AGENT: "Agent: ", BOT: "Bot: " };
 
@@ -35,12 +36,14 @@ const SCROLL =
 
 function Row({
   c,
+  filter,
   selected,
   slaMinutes,
   now,
   onSelect,
 }: {
   c: SupervisionConversation;
+  filter: SupervisionFilter;
   selected: boolean;
   slaMinutes: number;
   now: number;
@@ -51,6 +54,10 @@ function Row({
   const warn = !late && waiting !== null && waiting >= WAIT_WARN_MINUTES;
   const name = patientName(c.customer);
   const prefix = c.lastSenderType ? SENDER_PREFIX[c.lastSenderType] : "";
+  const browsing = filter === "browsing";
+  const reason = filter === "waiting" ? waitingReason(c) : null;
+  // People who only tap buttons aren't unread work.
+  const unread = browsing ? 0 : c.unreadCount;
   const preview = c.lastMessage ? messagePreview({ messageType: null, content: c.lastMessage }) : "";
 
   return (
@@ -84,7 +91,7 @@ function Row({
         <div className="flex justify-between items-baseline gap-2">
           <span className="min-w-0 truncate">
             <span className={`text-[14px] ${waiting !== null ? "font-bold text-gray-900" : "font-semibold text-gray-800"}`}>{name}</span>
-            {c.customer.name && <span className="text-[11.5px] text-gray-400 ml-1.5">{formatPhone(c.customer.phone)}</span>}
+            {c.customer.name && <span dir="ltr" className="inline-block text-[11.5px] text-gray-400 mx-1.5">{formatPhone(c.customer.phone)}</span>}
           </span>
           <span className={`text-[11px] shrink-0 tabular-nums ${late ? "text-red-600 font-semibold" : "text-gray-400"}`}>
             {c.lastMessageAt ? timeAgo(c.lastMessageAt, now) : "—"}
@@ -93,26 +100,44 @@ function Row({
 
         {/* Latest message + the wait */}
         <div className="flex justify-between items-center gap-2 mt-0.5">
+          {browsing && c.lastTap ? (
+          <span className="min-w-0 flex items-center gap-1 text-[13px] text-gray-700">
+            <MousePointerClick className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+            <span className="bidi-line truncate">{c.lastTap}</span>
+          </span>
+          ) : (
           <span className={`min-w-0 flex text-[13px] ${c.lastSenderType === "CUSTOMER" ? "text-gray-700" : "text-gray-500"}`}>
             {prefix && <span className={`shrink-0 whitespace-pre ${c.lastSenderType === "CUSTOMER" ? "text-gray-500 font-medium" : "text-gray-400"}`}>{prefix}</span>}
             <span className="bidi-line truncate">{preview || <span className="italic text-gray-400">No messages yet</span>}</span>
           </span>
+          )}
           <span className="flex items-center gap-1.5 shrink-0">
             <WaitChip minutes={waiting} slaMinutes={slaMinutes} />
-            {c.unreadCount > 0 && (
+            {unread > 0 && (
               <span
-                title={`${c.unreadCount} unread message${c.unreadCount === 1 ? "" : "s"}`}
+                title={`${unread} unread message${unread === 1 ? "" : "s"}`}
                 className="min-w-[20px] h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-bold tabular-nums flex items-center justify-center"
               >
-                {c.unreadCount}
+                {unread}
               </span>
             )}
           </span>
         </div>
 
-        {/* State: follow-up, flow, notes · line, owner */}
+        {/* State: why they wait, follow-up, flow, notes · line, owner */}
         <div className="flex items-center gap-1.5 mt-1.5 min-h-[20px]">
           <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+            {reason && (
+              <span className={`${REASON_CHIP} ${reason === "Asked for an agent" ? "bg-violet-50 text-violet-700 border-violet-200" : "bg-gray-50 text-gray-600 border-gray-200"}`}>
+                {reason}
+              </span>
+            )}
+            {(browsing || filter === "waiting") && c.interest && c.interest !== c.lastTap && (
+              <span title={`Interested in ${c.interest}`} className={`${REASON_CHIP} bidi-line max-w-[140px] truncate bg-brand-50 text-brand-fg border-brand-200`}>{c.interest}</span>
+            )}
+            {browsing && c.lastCampaign && (
+              <span title={`Campaign: ${c.lastCampaign.name}`} className="min-w-0 truncate text-[11px] text-gray-400">{c.lastCampaign.name}</span>
+            )}
             <OutcomeChip outcome={c.outcome} followUpAt={c.followUpAt} followUpOverdue={c.followUpOverdue} />
             <FlowChip flow={c.flow} />
             {c.noteCount > 0 && (
@@ -134,12 +159,13 @@ function Row({
           {c.assignedAgent ? (
             <span
               title={`Assigned to ${personName(c.assignedAgent)}`}
-              className="w-5 h-5 shrink-0 rounded-full bg-gray-200 text-gray-600 text-[9px] font-bold flex items-center justify-center"
+              className="shrink-0 max-w-[140px] truncate text-[11px] font-semibold text-gray-700"
             >
-              {personInitials(c.assignedAgent)}
+              {personName(c.assignedAgent)}
+              {c.assignedAgent.status === "OFFLINE" && <span className="font-medium text-amber-700"> · offline</span>}
             </span>
-          ) : c.status !== "RESOLVED" ? (
-            <span className="text-[10.5px] font-medium text-amber-600 shrink-0">Unassigned</span>
+          ) : c.status !== "RESOLVED" && !browsing ? (
+            <span className="text-[10.5px] font-medium text-amber-600 shrink-0">No agent</span>
           ) : null}
         </div>
       </div>
@@ -166,6 +192,8 @@ export function ConversationList({
   slaMinutes,
   now,
   scopeLabel,
+  filterBar,
+  filtered,
 }: {
   filter: SupervisionFilter;
   onFilter: (f: SupervisionFilter) => void;
@@ -187,8 +215,12 @@ export function ConversationList({
   now: number;
   /** "Sara's chats", "Unassigned chats" — shown when an agent filter is on. */
   scopeLabel: string | null;
+  /** The filters inside Waiting / Browsing. */
+  filterBar?: ReactNode;
+  /** Some of them are on. */
+  filtered: boolean;
 }) {
-  const empty = EMPTY[filter] ?? EMPTY.all!;
+  const empty = EMPTY[filter];
 
   return (
     <div className="flex flex-col min-h-0 h-full">
@@ -229,7 +261,7 @@ export function ConversationList({
       <div
         role="tablist"
         aria-label="Chat filter"
-        className="flex gap-4 px-4 border-b border-gray-100 overflow-x-auto shrink-0 [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full"
+        className="flex gap-2.5 pl-4 pr-2 border-b border-gray-100 overflow-x-auto shrink-0 [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full"
       >
         {FILTER_TABS.map((t) => {
           const active = filter === t.value;
@@ -241,7 +273,7 @@ export function ConversationList({
               role="tab"
               aria-selected={active}
               onClick={() => onFilter(t.value)}
-              className={`shrink-0 flex items-center gap-1.5 pb-2 -mb-px border-b-2 text-[13px] transition-colors cursor-pointer ${
+              className={`shrink-0 flex items-center gap-1 pb-2 -mb-px border-b-2 text-[12.5px] transition-colors cursor-pointer ${
                 active ? "border-brand text-brand-fg font-semibold" : "border-transparent text-gray-500 hover:text-gray-700"
               }`}
             >
@@ -249,7 +281,7 @@ export function ConversationList({
               {n !== undefined && n > 0 && (
                 <span
                   className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-semibold flex items-center justify-center tabular-nums ${
-                    t.value === "waiting" ? "bg-red-100 text-red-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
+                    t.value === "waiting" ? "bg-amber-100 text-amber-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
                   }`}
                 >
                   {n > 999 ? "999+" : n}
@@ -259,6 +291,8 @@ export function ConversationList({
           );
         })}
       </div>
+
+      {filterBar && <div className="px-4 py-2.5 border-b border-gray-100 shrink-0">{filterBar}</div>}
 
       {scopeLabel && (
         <div className="px-4 py-1.5 text-[11.5px] text-gray-500 bg-gray-50/70 border-b border-gray-100 shrink-0">
@@ -289,15 +323,15 @@ export function ConversationList({
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center text-center px-6 py-14">
             <p className="text-[14px] font-semibold text-gray-700">
-              {search ? `No chats match “${search}”` : empty.title}
+              {search ? `No chats match “${search}”` : filtered ? "No chats match these filters." : empty.title}
             </p>
             <p className="text-[12.5px] text-gray-400 mt-1 max-w-[280px]">
-              {search ? "Try a different name or number, or another tab." : scopeLabel ? `Nothing for ${scopeLabel.toLowerCase()} in this tab.` : empty.sub}
+              {search ? "Try a different name or number, or another tab." : filtered ? "Clear one to see more." : scopeLabel ? `Nothing for ${scopeLabel.toLowerCase()} in this tab.` : empty.sub}
             </p>
           </div>
         ) : (
           rows.map((c) => (
-            <Row key={c.id} c={c} selected={selectedId === c.id} slaMinutes={slaMinutes} now={now} onSelect={() => onSelect(c.id)} />
+            <Row key={c.id} c={c} filter={filter} selected={selectedId === c.id} slaMinutes={slaMinutes} now={now} onSelect={() => onSelect(c.id)} />
           ))
         )}
 

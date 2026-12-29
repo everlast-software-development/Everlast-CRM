@@ -604,7 +604,7 @@ function CustomerDetailDrawer({ customer, conv, onClose, onSaved, onDeleted }: D
                       <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Assigned to</p>
                       {conv.assignedAgent
                         ? <p className="text-[14px] text-gray-700">{conv.assignedAgent.username}</p>
-                        : <p className="text-[13px] text-gray-400 italic">Unassigned</p>}
+                        : <p className="text-[13px] text-gray-400 italic">No agent</p>}
                     </div>
 
                     <div>

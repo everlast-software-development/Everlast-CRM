@@ -198,7 +198,7 @@ export function FlowSimulator({
           // Retired Pick appointment step in an older flow: the server hands the
           // patient to the team when a run reaches one, so it stops like a hand-off.
           out.push({ kind: "event", text: "Reached a Pick appointment step, which is no longer available — delete it to save this flow.", tone: "warn" });
-          out.push({ kind: "event", text: "Handed to the team — the chat would now appear in the Unassigned queue. Automation stops.", tone: "end" });
+          out.push({ kind: "event", text: "Handed to the team — the chat would now be in Waiting. Automation stops.", tone: "end" });
           handedOffRef.current = true;
           return null;
         case "tag":
@@ -207,7 +207,7 @@ export function FlowSimulator({
           break;
         case "assign":
           if (d.text) out.push({ kind: "bot", text: say(d.text) });
-          out.push({ kind: "event", text: "Handed to an agent — the chat would now appear in their inbox. Automation stops; older buttons now go to the agent too.", tone: "end" });
+          out.push({ kind: "event", text: "Handed to the team — the chat would now be in Waiting, and the first agent to reply takes it. Automation stops; older buttons now go to the agent too.", tone: "end" });
           handedOffRef.current = true;
           return null;
         case "end":

@@ -17,6 +17,8 @@ interface UseMessagesReturn {
   appendOptimistic: (msg: Message) => void;
   confirmOptimistic: (tempId: string, confirmed: Message) => void;
   discardOptimistic: (tempId: string) => void;
+  /** Reads the latest page again and adds whatever is missing here. */
+  syncLatest: () => Promise<void>;
   typingUsers: string[];
 }
 
@@ -120,6 +122,22 @@ export function useMessages(conversationId: string): UseMessagesReturn {
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
+    }
+  }, [conversationId]);
+
+  const syncLatest = useCallback(async () => {
+    try {
+      const res = await apiGetMessages(conversationId, 1, PAGE_SIZE);
+      const latest = [...res.data].reverse();
+      setMessages((prev) => {
+        const missing = latest.filter((m) => !prev.some((p) => sameMessage(p, m)));
+        if (missing.length === 0) return prev;
+        return [...prev, ...missing].sort(
+          (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        );
+      });
+    } catch {
+      // keep what we have
     }
   }, [conversationId]);
 
@@ -265,21 +283,7 @@ export function useMessages(conversationId: string): UseMessagesReturn {
     // backend restart) — on reconnect, pull the latest page and merge in
     // anything missed instead of leaving the open conversation silently
     // stale until the agent manually refreshes.
-    const handleReconnect = () => {
-      apiGetMessages(conversationId, 1, PAGE_SIZE)
-        .then((res) => {
-          const latest = [...res.data].reverse();
-          setMessages((prev) => {
-            const existingIds = new Set(prev.map(getLocalId).filter(Boolean));
-            const missing = latest.filter((m) => !existingIds.has(getLocalId(m)));
-            if (missing.length === 0) return prev;
-            return [...prev, ...missing].sort(
-              (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-            );
-          });
-        })
-        .catch(() => {});
-    };
+    const handleReconnect = () => { void syncLatest(); };
 
     socket.on("message.created", handleMessageCreated);
     socket.on("connect", handleReconnect);
@@ -300,7 +304,7 @@ export function useMessages(conversationId: string): UseMessagesReturn {
       socket.off("typing.start", handleTypingStart);
       socket.off("typing.stop", handleTypingStop);
     };
-  }, [conversationId]);
+  }, [conversationId, syncLatest]);
 
   useEffect(() => {
     setTypingUsers([]);
@@ -346,6 +350,7 @@ export function useMessages(conversationId: string): UseMessagesReturn {
     appendOptimistic,
     confirmOptimistic,
     discardOptimistic,
+    syncLatest,
     typingUsers,
   };
 }

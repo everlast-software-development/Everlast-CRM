@@ -22,7 +22,7 @@ const fmtWhen = (iso: string) => {
 export function AiHandoffBanner({ conversationId, handedOffAt, assignee }: {
   conversationId: string;
   handedOffAt: string | null | undefined;
-  /** The chat's owner now: who it went to (null = still waiting in Unassigned). */
+  /** The chat's owner now: who it went to (null = in Waiting). */
   assignee: { name?: string | null; username: string } | null | undefined;
 }) {
   const [handoff, setHandoff] = useState<{ at: string; kind: "handover" | "error"; summary: string | null } | null>(null);
@@ -73,8 +73,8 @@ export function AiHandoffBanner({ conversationId, handedOffAt, assignee }: {
           )}
           <p className={`text-[12px] mt-1 font-medium ${assignee ? "text-gray-600" : "text-amber-700"}`}>
             {assignee
-              ? `Given to ${assignee.name || assignee.username}.`
-              : "Waiting in Unassigned: no agent was online. Take it with the owner button at the top."}
+              ? `${assignee.name || assignee.username} has this chat.`
+              : "In Waiting. The first agent to reply takes the chat."}
           </p>
         </div>
         <button type="button" onClick={dismiss} title="Dismiss" aria-label="Dismiss" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-white hover:text-gray-600 shrink-0 cursor-pointer">

@@ -2,6 +2,8 @@
 
 import { FileSpreadsheet, Megaphone } from "lucide-react";
 import { apiGetCampaignsReport } from "@/lib/api";
+import { useCurrentUser } from "@/components/CurrentUserProvider";
+import { NoAccess } from "@/components/NoAccess";
 import { CampaignsDocument } from "@/components/supervision/report/CampaignsDocument";
 import { ReportGate, ReportShell, useGeneratedBy, useLineLabel, useReportData, useReportPeriod } from "@/components/supervision/report/ReportShell";
 import { periodLabel, reportFileName } from "@/components/supervision/report/reportFormat";
@@ -41,6 +43,8 @@ function CampaignsScreen() {
 }
 
 export default function CampaignsReportPage() {
+  const { ready, can } = useCurrentUser();
+  if (ready && !can("campaign:read")) return <NoAccess what="the campaigns report" />;
   return (
     <ReportGate>
       <CampaignsScreen />

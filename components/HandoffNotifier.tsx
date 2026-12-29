@@ -4,9 +4,7 @@
 //   - a flow hands a customer to a person ("Connect me" / an Assign step) —
 //     "flow.handoff";
 //   - a follow-up a chat was set to has fallen due — "follow_up.due", sent only
-//     to the agent responsible for it (every tab, any line);
-//   - a chat was given to this agent automatically — "chat.assigned_to_you"
-//     (Settings → Assigning chats; the API's utils/autoAssign.js), only to them.
+//     to the agent responsible for it (every tab, any line).
 // The first goes to every connected user who can reply on that number, on
 // EVERY line they may use — nothing here filters by the active line. Shown as:
 //   - an alert card that stays until dismissed (a waiting customer shouldn't
@@ -22,7 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BellRing, CalendarClock, MessageCircle, X } from "lucide-react";
+import { BellRing, CalendarClock, X } from "lucide-react";
 import { apiGetHandoffAlerts, getActiveNumber } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
@@ -63,7 +61,7 @@ function saveOpened(userId: number, key: string) {
 
 /** Whose chat it is, for the alert. */
 function ownerLabel(h: Handoff, meId: number | undefined): string {
-  if (!h.agentId) return "Waiting in Unassigned";
+  if (!h.agentId) return "In Waiting, no agent yet";
   if (meId && h.agentId === meId) return "Assigned to you";
   return `Assigned to ${h.agentUsername || "a teammate"}`;
 }
@@ -73,22 +71,9 @@ function handoffTitle(h: Handoff): string {
   return `${who(h)} wants to talk to an agent`;
 }
 
-// A chat the app gave this agent (a new patient, or one waiting in Unassigned).
-interface AssignedToYou {
-  conversationId: number;
-  whatsappNumberId: number;
-  customerName: string | null;
-  customerPhone: string;
-  reason: string;
-  // Why it came to them, e.g. the AI's hand-over summary.
-  note?: string | null;
-  at: string;
-}
-
 type Alert =
   | { kind: "handoff"; key: string; at: string; h: Handoff; receivedAt: number }
-  | { kind: "follow_up"; key: string; at: string; f: FollowUpDueEvent }
-  | { kind: "assigned"; key: string; at: string; c: AssignedToYou };
+  | { kind: "follow_up"; key: string; at: string; f: FollowUpDueEvent };
 
 function chime() {
   try {
@@ -201,10 +186,7 @@ export default function HandoffNotifier() {
         (!h.agentId || h.agentId === meId) && !opened.has(requestKey(h)) && !closed.current.has(requestKey(h)));
       const byChat = new Map(waiting.map((h) => [h.conversationId, h]));
       setAlerts((list) => {
-        const mineIds = new Set(mine.map((h) => h.conversationId));
         const kept = list.flatMap((a): Alert[] => {
-          // The request card lasts until someone answers, so it takes over.
-          if (a.kind === "assigned" && mineIds.has(a.c.conversationId)) return [];
           if (a.kind !== "handoff" || a.receivedAt >= startedAt) return [a];
           const h = byChat.get(a.h.conversationId);
           return h ? [{ ...a, at: h.at, h }] : []; // answered or resolved
@@ -233,11 +215,6 @@ export default function HandoffNotifier() {
   const openFollowUp = useCallback((f: FollowUpDueEvent) => {
     dismiss(`follow-up-${f.conversationId}`);
     goTo(f.whatsappNumberId, `/chats/${f.conversationId}`);
-  }, [dismiss, goTo]);
-
-  const openAssigned = useCallback((c: AssignedToYou) => {
-    dismiss(`assigned-${c.conversationId}`);
-    goTo(c.whatsappNumberId, `/chats/${c.conversationId}`);
   }, [dismiss, goTo]);
 
   useEffect(() => {
@@ -275,32 +252,13 @@ export default function HandoffNotifier() {
       }
     };
 
-    // Already addressed to this agent by the server.
-    const onAssigned = (c: AssignedToYou) => {
-      // Their request card is already up: it now says "Assigned to you", rather
-      // than a second card for the same patient.
-      setAlerts((list) => list.some((a) => a.key === `handoff-${c.conversationId}`)
-        ? list.map((a) => (a.kind === "handoff" && a.h.conversationId === c.conversationId ? { ...a, h: { ...a.h, agentId: me?.id ?? null, agentUsername: me?.username ?? null } } : a))
-        : [{ kind: "assigned", key: `assigned-${c.conversationId}`, at: c.at, c }, ...list.filter((a) => a.key !== `assigned-${c.conversationId}`)]);
-      chime();
-      if (canNotify()) {
-        const n = new Notification(`New chat for you · ${who(c)}`, {
-          body: [c.reason === "waiting in Unassigned" ? "Was waiting in Unassigned" : "A patient is waiting for your reply", multiLine ? lineLabel(c.whatsappNumberId) : null].filter(Boolean).join(" · "),
-          tag: `assigned-${c.conversationId}`,
-        });
-        n.onclick = () => { window.focus(); openAssigned(c); n.close(); };
-      }
-    };
-
     socket.on("flow.handoff", onHandoff);
     socket.on("follow_up.due", onFollowUp);
-    socket.on("chat.assigned_to_you", onAssigned);
     return () => {
       socket.off("flow.handoff", onHandoff);
       socket.off("follow_up.due", onFollowUp);
-      socket.off("chat.assigned_to_you", onAssigned);
     };
-  }, [me, push, openHandoff, openFollowUp, openAssigned, lineLabel, multiLine]);
+  }, [me, push, openHandoff, openFollowUp, lineLabel, multiLine]);
 
   if (alerts.length === 0) return null;
   const maxCards = openChatId ? MAX_CARDS_IN_CHAT : MAX_CARDS;
@@ -335,7 +293,7 @@ export default function HandoffNotifier() {
                     <p className="text-[12px] text-gray-600 mt-0.5">Interested in: <span className="font-semibold">{h.interest}</span></p>
                   ))}
                   <p className="text-[11px] text-gray-400 mt-0.5">
-                    {ownerLabel(h, me?.id)} · 
+                    {ownerLabel(h, me?.id)} ·{" "}
                     {h.flowName} · {fmtTime(h.at)}
                     {otherLine && <span className="font-semibold text-amber-700"> · {lineLabel(h.whatsappNumberId)}</span>}
                   </p>
@@ -350,44 +308,6 @@ export default function HandoffNotifier() {
                   onClick={() => openHandoff(h)}
                   className="flex-1 text-[13px] font-semibold text-white bg-brand hover:opacity-90 rounded-xl py-2"
                 >
-                  {otherLine ? "Switch line & open chat" : "Open chat"}
-                </button>
-                {enableDesktop}
-              </div>
-            </div>
-          );
-        }
-
-        if (a.kind === "assigned") {
-          const c = a.c;
-          const otherLine = multiLine && String(c.whatsappNumberId) !== activeNumberId;
-          return (
-            <div key={a.key} className="bg-white rounded-2xl shadow-xl border border-brand/30 overflow-hidden animate-in slide-in-from-bottom-2">
-              <div className="flex items-start gap-3 p-4">
-                <span className="w-9 h-9 rounded-full bg-brand-100 text-brand-fg flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4.5 h-4.5" />
-                </span>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-bold text-gray-900 leading-snug">
-                    New chat for you · <span className="break-words">{who(c)}</span>
-                  </p>
-                  <p className="text-[12px] text-gray-600 mt-0.5">
-                    {c.reason === "AI hand-over"
-                      ? "The AI handed this patient to the team. It's yours now."
-                      : c.reason === "waiting in Unassigned" ? "Was waiting in Unassigned. It's yours now." : "A patient is waiting for your reply. It's yours now."}
-                  </p>
-                  {c.note && <p className="text-[12px] text-gray-800 mt-1 bg-gray-50 rounded-lg px-2 py-1" dir="auto">{c.note}</p>}
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    {fmtTime(c.at)}
-                    {multiLine && <span className={otherLine ? "font-semibold text-amber-700" : undefined}> · {lineLabel(c.whatsappNumberId)}</span>}
-                  </p>
-                </div>
-                <button type="button" onClick={() => dismiss(a.key)} title="Dismiss" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="flex items-center gap-2 px-4 pb-3">
-                <button type="button" onClick={() => openAssigned(c)} className="flex-1 text-[13px] font-semibold text-white bg-brand hover:opacity-90 rounded-xl py-2">
                   {otherLine ? "Switch line & open chat" : "Open chat"}
                 </button>
                 {enableDesktop}

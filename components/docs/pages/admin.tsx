@@ -30,7 +30,7 @@ const users: DocPage = {
       <Table
         head={["Action", "Notes"]}
         rows={[
-          [<Ui key="e">Edit</Ui>, "Change name or role. You can't change your own role. Moving someone off the inbox (to Marketing) returns their open chats and requests to the queue and signs them out."],
+          [<Ui key="e">Edit</Ui>, "Change name or role. You can't change your own role. Moving someone off the inbox (to Marketing) leaves their open chats with no agent and signs them out."],
           [<Ui key="r">Reset password</Ui>, "At least 8 characters. Signs them out everywhere."],
           [<Ui key="d">Deactivate…</Ui>, "For someone who left. Signs them out at once and hands over their open chats. Their history stays under their name. Reactivate reverses it."],
           [<Ui key="x">Delete</Ui>, "Only for accounts with no history. If they have chats or replies, delete is refused and you're offered Deactivate instead."],

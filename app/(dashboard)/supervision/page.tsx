@@ -4,15 +4,16 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, FileText, MessagesSquare, MonitorPlay, RefreshCw } from "lucide-react";
-import { apiGetSupervisionConversations, apiGetSupervisionOverview } from "@/lib/api";
+import { apiGetSupervisionConversations, apiGetSupervisionFilterOptions, apiGetSupervisionOverview } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { homePathFor } from "@/lib/permissions";
-import type { SupervisionConversation, SupervisionFilter, SupervisionOverview } from "@/types";
+import type { ChatFilters, SupervisionConversation, SupervisionFilter, SupervisionOverview } from "@/types";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { useToast } from "@/components/ui/toast";
 import { PageSpinner } from "@/components/ui/spinner";
 import { ErrorPanel } from "@/components/ErrorPanel";
+import { ChatFilterBar, useChatFilterOptions } from "@/components/inbox/ChatFilterBar";
 import { KpiStrip } from "@/components/supervision/KpiStrip";
 import { AgentBoard, type AgentFilter } from "@/components/supervision/AgentBoard";
 import { ConversationList, FILTER_TABS } from "@/components/supervision/ConversationList";
@@ -32,6 +33,7 @@ import { personName } from "@/components/supervision/format";
 // active number (needed to act on another line's chat) remounts the dashboard,
 // and the URL is what brings the supervisor straight back to the same chat.
 
+const NO_FILTERS: ChatFilters = {};
 const PAGE = 30;
 const POLL_MS = 15_000;
 const DEBOUNCE_MS = 800;
@@ -43,7 +45,6 @@ const SECTION_SCROLL =
   "[&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full";
 
 function parseAgent(v: string | null): AgentFilter {
-  if (v === "unassigned") return "unassigned";
   const n = Number(v);
   return v && Number.isInteger(n) && n > 0 ? n : null;
 }
@@ -93,8 +94,13 @@ function SupervisionScreen() {
   // ── Selection (mirrored to the URL) ──
   const [filter, setFilter] = useState<SupervisionFilter>(() => {
     const f = params.get("filter");
-    return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "all";
+    return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "waiting";
   });
+  // The filters inside Waiting and Browsing.
+  const [chatFilters, setChatFilters] = useState<{ waiting: ChatFilters; browsing: ChatFilters }>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
+  const filterPlace = filter === "waiting" || filter === "browsing" ? filter : null;
+  const activeFilters = filterPlace ? chatFilters[filterPlace] : NO_FILTERS;
+  const filtered = Object.keys(activeFilters).length > 0;
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
   const [numberId, setNumberId] = useState<number | undefined>(() => parsePositiveInt(params.get("number")) ?? undefined);
   const [selectedId, setSelectedId] = useState<number | null>(() => parsePositiveInt(params.get("c")));
@@ -120,7 +126,7 @@ function SupervisionScreen() {
 
   useEffect(() => {
     const q = new URLSearchParams();
-    if (filter !== "all") q.set("filter", filter);
+    if (filter !== "waiting") q.set("filter", filter);
     if (days) q.set("days", String(days));
     if (agentFilter !== null) q.set("agent", String(agentFilter));
     if (numberId) q.set("number", String(numberId));
@@ -185,7 +191,7 @@ function SupervisionScreen() {
   }, [numberId, refreshKey, retry]);
 
   // ── Chat list ──
-  const listKey = `${filter}|${days}|${agentFilter ?? ""}|${numberId ?? ""}|${query}`;
+  const listKey = `${filter}|${days}|${agentFilter ?? ""}|${numberId ?? ""}|${query}|${JSON.stringify(activeFilters)}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -196,6 +202,7 @@ function SupervisionScreen() {
     const loaded = prevRows?.length ?? 0;
     const limit = prevRows ? Math.min(100, Math.max(PAGE, Math.ceil(loaded / PAGE) * PAGE)) : PAGE;
     apiGetSupervisionConversations({
+      ...activeFilters,
       filter,
       agentId: agentFilter ?? undefined,
       numberId,
@@ -222,7 +229,7 @@ function SupervisionScreen() {
     return () => {
       cancelled = true;
     };
-  }, [listKey, filter, days, agentFilter, numberId, query, refreshKey, retry]);
+  }, [listKey, filter, activeFilters, days, agentFilter, numberId, query, refreshKey, retry]);
 
   const current = list && list.key === listKey ? list : null;
   const rows = current?.rows ?? null;
@@ -235,6 +242,7 @@ function SupervisionScreen() {
     setLoadingMore(true);
     try {
       const res = await apiGetSupervisionConversations({
+        ...activeFilters,
         filter,
         agentId: agentFilter ?? undefined,
         numberId,
@@ -253,12 +261,11 @@ function SupervisionScreen() {
     } finally {
       setLoadingMore(false);
     }
-  }, [loadingMore, listKey, filter, days, agentFilter, numberId, query, toast]);
+  }, [loadingMore, listKey, filter, activeFilters, days, agentFilter, numberId, query, toast]);
 
   // ── Derived ──
   const agentLabel = useMemo(() => {
     if (agentFilter === null) return null;
-    if (agentFilter === "unassigned") return "Unassigned chats";
     const a = overview?.agents.find((x) => x.id === agentFilter);
     return a ? `${personName(a)}’s chats` : "One agent’s chats";
   }, [agentFilter, overview]);
@@ -269,28 +276,29 @@ function SupervisionScreen() {
       const k = overview.kpis;
       if (agentFilter === null) {
         c.waiting = k.waiting;
-        c.unread = k.unreadChats;
-        c.cold = k.goneCold;
-      } else if (agentFilter === "unassigned") {
-        c.waiting = k.unassignedWaiting;
-        c.unread = k.unreadUnassignedChats;
+        c.browsing = k.browsing;
       } else {
         const a = overview.agents.find((x) => x.id === agentFilter);
-        if (a) {
-          c.waiting = a.waiting;
-          c.unread = a.unreadChats;
-        }
+        if (a) c.with_agents = a.openChats;
       }
     }
-    // The open tab's own total is exact, whatever the filters.
-    if (total !== null && !query) c[filter] = total;
+    // The open tab's own total is exact; while a filter is on, it counts
+    // something else.
+    if (total !== null && !query && !days && !filtered) c[filter] = total;
     return c;
-  }, [overview, agentFilter, total, filter, query]);
+  }, [overview, agentFilter, total, filter, query, days, filtered]);
+
+  const loadOptions = useCallback((place: "waiting" | "browsing") => apiGetSupervisionFilterOptions(place, numberId), [numberId]);
+  const filterOptions = useChatFilterOptions(filterPlace, loadOptions);
 
   const slaMinutes = overview?.slaMinutes ?? 30;
 
   const pickFilter = (f: SupervisionFilter) => setFilter(f);
-  const pickAgent = (a: AgentFilter) => setAgentFilter(a);
+  // An agent's card opens their chats; the other tabs hold nobody's.
+  const pickAgent = (a: AgentFilter) => {
+    setAgentFilter(a);
+    if (a !== null && (filter === "waiting" || filter === "browsing" || filter === "resolved")) setFilter("with_agents");
+  };
   const refreshNow = () => setRefreshKey((k) => k + 1);
 
   // Escape closes the open chat (mostly for the mobile drawer).
@@ -401,6 +409,16 @@ function SupervisionScreen() {
                 slaMinutes={slaMinutes}
                 now={now}
                 scopeLabel={agentLabel}
+                filtered={filtered}
+                filterBar={filterPlace && (
+                  <ChatFilterBar
+                    place={filterPlace}
+                    filters={activeFilters}
+                    options={filterOptions}
+                    showHalfway
+                    onChange={(next) => setChatFilters((f) => ({ ...f, [filterPlace]: next }))}
+                  />
+                )}
               />
             )}
           </div>

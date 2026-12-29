@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, FileText, Megaphone, MessagesSquare, ScrollText, Users, type LucideIcon } from "lucide-react";
+import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { ReportGate } from "@/components/supervision/report/ReportShell";
 
 // ── Reports hub ───────────────────────────────────────────────────────────────
 // One card per supervisor report. Each report has its own period and line
 // filter; the line chosen on the Supervision page carries over.
 
+// `campaigns` needs campaign access: supervisors run the inbox, not campaigns.
 const REPORTS: { slug: string; title: string; description: string; icon: LucideIcon; formats: string[] }[] = [
   {
     slug: "overview",
@@ -49,6 +51,8 @@ const REPORTS: { slug: string; title: string; description: string; icon: LucideI
 
 function ReportsHub() {
   const params = useSearchParams();
+  const { can } = useCurrentUser();
+  const reports = REPORTS.filter((r) => r.slug !== "campaigns" || can("campaign:read"));
   const number = params.get("number");
   const qs = number && /^\d+$/.test(number) ? `?number=${number}` : "";
 
@@ -69,7 +73,7 @@ function ReportsHub() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {REPORTS.map((r) => (
+          {reports.map((r) => (
             <Link
               key={r.slug}
               href={`/supervision/reports/${r.slug}${qs}`}

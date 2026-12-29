@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReactFlowProvider } from "@xyflow/react";
 import { ArrowLeft, Download, History, Save } from "lucide-react";
-import { ApiError, apiCreateFlow, apiDuplicateFlow, apiGetAssignableUsers, apiGetFlow, apiGetTemplates, apiUpdateFlow } from "@/lib/api";
-import type { AssignableUser, Flow, FlowGraph, FlowValidationError, Template } from "@/types";
+import { ApiError, apiCreateFlow, apiDuplicateFlow, apiGetFlow, apiGetTemplates, apiUpdateFlow } from "@/lib/api";
+import type { Flow, FlowGraph, FlowValidationError, Template } from "@/types";
 import { starterGraph } from "@/lib/flows";
 import { downloadFlowFile } from "@/lib/flowTransfer";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
@@ -83,7 +83,6 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [templates, setTemplates] = useState<Template[]>([]);
-  const [agents, setAgents] = useState<AssignableUser[]>([]);
   const [tab, setTab] = useState<Tab>("builder");
   const [saving, setSaving] = useState(false);
   const [serverErrors, setServerErrors] = useState<FlowValidationError[]>([]);
@@ -125,12 +124,11 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
   const view: Tab = responsesOnly ? "responses" : tab;
   // Lists for the builder's pickers; without them the steps show names from the flow.
   const canListTemplates = can("template:read");
-  const canListAgents = can("conversation:assign");
 
   useEffect(() => {
     if (!ready || !canRead) return;
     let cancelled = false;
-    // Templates feed the Start step's "copy buttons" picker; agents feed Assign.
+    // Templates feed the Start step's "copy buttons" picker.
     // Pending (SUBMITTED) templates are included on purpose: a flow can be
     // built while Meta reviews its template. Nothing can trigger it early —
     // the campaign that sends the template still needs it APPROVED.
@@ -141,11 +139,6 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
       ])
         // Not-yet-set-up imported templates (needsSetup) can't be sent by a flow.
         .then(([approved, pending]) => { if (!cancelled) setTemplates([...approved.data, ...pending.data].filter((t) => !t.needsSetup?.length)); })
-        .catch(() => {});
-    }
-    if (canListAgents) {
-      apiGetAssignableUsers()
-        .then((res) => { if (!cancelled) setAgents(res.data); })
         .catch(() => {});
     }
     if (flowId) {
@@ -161,7 +154,7 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
         .catch((err) => { if (!cancelled) setLoadError(err instanceof Error ? err.message : "Couldn't load the flow"); });
     }
     return () => { cancelled = true; };
-  }, [ready, canRead, canListTemplates, canListAgents, flowId]);
+  }, [ready, canRead, canListTemplates, flowId]);
 
   // A backup left by an earlier visit (crash, closed tab) is offered once the
   // saved version has loaded (see the load above); a new flow checks on mount.
@@ -633,7 +626,6 @@ export default function FlowEditorPage({ params }: { params: Promise<{ id: strin
             checkOnOpen={checkOnOpen}
             initialGraph={graph}
             templates={templates}
-            agents={agents}
             readOnly={!canWrite}
             arrangeOnOpen={readOnlyTree}
             names={flow?.names}

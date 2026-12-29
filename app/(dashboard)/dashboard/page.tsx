@@ -330,7 +330,7 @@ export default function DashboardPage() {
         <StatCard
           title="Open conversations"
           value={loading ? "—" : (overview?.conversations.open ?? "—")}
-          sub={overview ? `${overview.conversations.unassigned} unassigned` : "—"}
+          sub={overview ? `${overview.conversations.unassigned} waiting for an agent` : "—"}
           subGreen
         />
         <StatCard

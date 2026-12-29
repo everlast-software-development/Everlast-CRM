@@ -249,7 +249,7 @@ function AgentTile({ agent, slaMinutes, now }: { agent: SupervisionAgent; slaMin
           <span className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full ring-[3px] ring-wall-panel ${presence.dot}`} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[16px] 2xl:text-[17px] font-bold text-wall-ink truncate leading-tight">{personName(agent)}</p>
+          <p className="text-[16px] 2xl:text-[17px] font-bold text-wall-ink truncate leading-tight">{personName(agent)}{agent.isAdmin && <span className="font-medium text-wall-ink/45"> · Admin</span>}</p>
           <p className="text-[12.5px] truncate mt-0.5">
             <span className={online ? "text-emerald-700" : agent.status === "ON_BREAK" ? "text-amber-700" : "text-wall-ink/40"}>{presence.label}</span>
             <span className={quiet ? "text-amber-700 font-semibold" : "text-wall-ink/45"}>
@@ -530,7 +530,7 @@ export function LiveWall() {
               tone: "red" as const,
               icon: <AlertTriangle className="w-[18px] h-[18px]" />,
               title: `${patientName(r.customer)} waiting over ${sla} min`,
-              body: r.assignedAgent ? `With ${personName(r.assignedAgent)}` : "Unassigned — nobody has this chat",
+              body: r.assignedAgent ? `${personName(r.assignedAgent)} is offline` : "No agent has this chat yet",
               conversationId: r.id,
             })),
           );
@@ -793,9 +793,9 @@ export function LiveWall() {
                           </span>
                           <span className="min-w-0 text-[13.5px] truncate">
                             {r.assignedAgent ? (
-                              <span className="text-wall-ink/80 font-medium">{personName(r.assignedAgent)}</span>
+                              <span className="text-wall-ink/80 font-medium">{personName(r.assignedAgent)} <span className="text-amber-700">· offline</span></span>
                             ) : (
-                              <span className="text-amber-700 font-semibold">Unassigned</span>
+                              <span className="text-amber-700 font-semibold">No agent</span>
                             )}
                           </span>
                           <span className="bidi-line hidden xl:block min-w-0 text-[13px] text-wall-ink/50 truncate">

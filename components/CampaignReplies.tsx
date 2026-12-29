@@ -123,7 +123,7 @@ export function CampaignReplies({ campaignId, period }: { campaignId: number; pe
                     <p className="text-[13px] text-gray-600 truncate">{replyPreview(r)}</p>
                     <p className="text-[11px] text-gray-400">
                       {formatWhen(r.repliedAt)}
-                      {owner ? ` · ${owner.name || owner.username}` : r.conversation && r.conversation.status !== "RESOLVED" ? " · Unassigned" : ""}
+                      {owner ? ` · ${owner.name || owner.username}` : r.conversation && r.conversation.status !== "RESOLVED" ? " · No agent" : ""}
                     </p>
                   </div>
                   <span className={`shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full ${

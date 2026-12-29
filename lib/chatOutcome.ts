@@ -17,7 +17,32 @@ export type InboxConversation = Conversation & {
   outcomeAt?: string | null;
   followUpAt?: string | null;
   lastAgentReplyAt?: string | null;
+  // Asked for an agent (unanswered); wrote again after the chat was resolved.
+  handedOffAt?: string | null;
+  reopenedAt?: string | null;
+  // Browsing: since when the flow has been answering their taps.
+  browsingAt?: string | null;
+  lastTap?: string | null;
+  lastTapAt?: string | null;
+  interest?: string | null;
+  lastCampaign?: { id: number; name: string } | null;
 };
+
+type WaitingChat = Pick<InboxConversation, "handedOffAt" | "reopenedAt" | "lastAgentReplyAt">;
+
+/** Why a chat is in Waiting — the same rules as the API's `reason` filter (utils/chatPlaces.js). */
+export function waitingReason(c: WaitingChat): string | null {
+  if (c.handedOffAt) return "Asked for an agent";
+  if (c.reopenedAt) return "Came back";
+  if (!c.lastAgentReplyAt) return "New";
+  return null;
+}
+
+/** A button they tapped after the team's last reply: worth knowing, not a question to answer. */
+export function tapSinceReply(c: Pick<InboxConversation, "lastTap" | "lastTapAt" | "lastAgentReplyAt">): string | null {
+  if (!c.lastTap || !c.lastTapAt) return null;
+  return !c.lastAgentReplyAt || new Date(c.lastTapAt) > new Date(c.lastAgentReplyAt) ? c.lastTap : null;
+}
 
 // What GET /conversations/:id/profile returns now (the shared type predates
 // outcomes): the chat's outcome and the chat's staff notes.

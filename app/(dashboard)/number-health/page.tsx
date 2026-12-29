@@ -146,7 +146,7 @@ export default function NumberHealthPage() {
   // Access comes from the server's permission list, never from the role
   // name: see CurrentUserProvider. `ready` is false until /users/me answers.
   const { ready, can } = useCurrentUser();
-  const allowed = can("stats:read");
+  const allowed = can("number:health");
   const [status, setStatus] = useState<WhatsAppPhoneStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

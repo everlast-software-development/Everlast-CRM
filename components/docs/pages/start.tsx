@@ -12,7 +12,7 @@ const notAgent = (ctx: DocCtx) => ctx.role !== "AGENT";
 const ROLE_PURPOSE = {
   ADMIN: "You run the workspace: you see everything, approve campaigns, manage the team, WhatsApp lines and settings.",
   SUPERVISOR: "You answer patients like an agent, and you also watch the whole team: who is waiting, response times and reports.",
-  AGENT: "You answer patients on WhatsApp, set follow-ups when you need to get back to someone and keep your chats moving.",
+  AGENT: "You answer the patients in Waiting, keep your own chats moving, and resolve them when you're finished.",
   MARKETING: "You build audiences, templates and campaigns, and send or schedule them. You don't see patient chats.",
   DIRECTOR: "You follow how the clinic is doing: dashboards, reports, the team's performance, campaign results, and each flow with its responses. Everything is read-only.",
 } as const;
@@ -50,8 +50,8 @@ const welcome: DocPage = {
         <Bullets items={[
             <><b>WhatsApp lines.</b> The clinic has several WhatsApp numbers. Each one is a line. The inbox, templates, campaigns and stats
               all follow the line picked in the top-right switcher.</>,
-            <><b>Conversations.</b> One per patient per line. A patient writes, the chat shows up in the inbox, and the app gives it to
-              one online agent.</>,
+            <><b>Conversations.</b> One per patient per line. A patient who needs a person shows in <Ui>Waiting</Ui>, and the
+              first agent to reply has the chat until they resolve it.</>,
             <><b>Follow-ups.</b> When the team needs to get back to a patient, the agent sets a follow-up on the chat. It comes back as a
               reminder when due, and is cancelled automatically if the patient writes first.</>,
             <><b>Campaigns.</b> Approved WhatsApp templates sent to an audience (a list or a segment), within safety limits: quiet hours,
@@ -105,16 +105,18 @@ const signingIn: DocPage = {
 
 type NavRow = { label: string; perm: Permission | null; what: string };
 const NAV: NavRow[] = [
-  { label: "Inbox", perm: "conversation:write", what: "Patient chats on the current line. The badge counts unread chats." },
+  { label: "Inbox", perm: "conversation:write", what: "Patient chats on the current line: who's waiting, your chats, who's browsing, follow-ups. The badge counts unread chats." },
   { label: "Supervision", perm: "team:supervise", what: "Every agent's chats, waiting times, live wall and reports." },
+  { label: "Appointments", perm: "appointment:read", what: "The clinic's appointments, read-only." },
   { label: "Contacts → Contacts / Lists / Segments", perm: "contact:read", what: "The patient database, saved lists and rule-based audiences." },
   { label: "Campaigns", perm: "campaign:read", what: "Campaigns. For admins, the badge counts campaigns waiting for approval." },
   { label: "Flows", perm: "campaign:read", what: "What happens after a patient taps a campaign button, and their answers." },
   { label: "Documentation", perm: null, what: "This guide." },
   { label: "Dashboard", perm: "stats:read", what: "Activity at a glance. For marketing it opens the Marketing dashboard: campaign results, flows, audience, line health." },
   { label: "Templates", perm: "template:write", what: "WhatsApp message templates and their Meta approval status." },
+  { label: "Patient Messages", perm: "saved_reply:write", what: "Patient-care templates and saved replies for the team." },
   { label: "Media Library", perm: "media:write", what: "Images, video and documents for templates, flows and campaigns." },
-  { label: "Number Health", perm: "stats:read", what: "The line's quality rating and messaging limit from Meta." },
+  { label: "Number Health", perm: "number:health", what: "The line's quality rating and messaging limit from Meta." },
   { label: "Spending", perm: "stats:spend", what: "What WhatsApp is costing per line this month: free replies left out of 1,000, charged messages, estimated spend." },
   { label: "Audit Log", perm: "audit:read", what: "Who did what, and when." },
   { label: "Settings", perm: "settings:write", what: "Users, WhatsApp lines, quiet hours, campaign safety." },
@@ -155,8 +157,8 @@ const navigation: DocPage = {
         <>
           <H>Alerts</H>
           <P>
-            Important events pop up as cards in the bottom-right corner, with a soft chime. Examples: a patient asking for a person, a
-            possible medical concern, or a follow-up that&apos;s due. They stay until you dismiss them.
+            Important events pop up as cards in the bottom-right corner, with a soft chime: a patient asking for a person, or a
+            follow-up that&apos;s due. They stay until you dismiss them.
             Click <Ui>Enable desktop alerts</Ui> on a card to get them even when the tab is in the background. See{" "}
             <DocLink to="alerts">Hand-off alerts</DocLink>.
           </P>
@@ -179,7 +181,8 @@ const PERM_GROUPS: { label: string; perms: Permission[]; text: string }[] = [
   { label: "Approve and send campaigns", perms: ["campaign:send"], text: "Approve, reject, send now, schedule" },
   { label: "Pause, resume and cancel campaigns", perms: ["campaign:control"], text: "Control a campaign that's running" },
   { label: "Media library", perms: ["media:write"], text: "Upload and manage files" },
-  { label: "Dashboard and stats", perms: ["stats:read"], text: "Dashboard, Number Health" },
+  { label: "Dashboard and stats", perms: ["stats:read"], text: "Dashboard" },
+  { label: "Number Health", perms: ["number:health"], text: "Quality rating and messaging limit" },
   { label: "Team stats", perms: ["stats:team"], text: "Agent performance on the Dashboard" },
   { label: "Marketing dashboard", perms: ["stats:marketing"], text: "Campaign funnel, flows, audience, line health" },
   { label: "Supervision", perms: ["team:supervise"], text: "Every agent's chats, live wall, reports" },
@@ -213,7 +216,8 @@ const roles: DocPage = {
       />
       <H>The roles in short</H>
       <Bullets items={[
-          <><b>Supervisor</b>: an agent who also watches the team on the Supervision page and reads campaigns and stats.</>,
+          <><b>Supervisor</b>: an agent who also watches the team on the Supervision page, keeps the patient messages and reads the
+            team&apos;s stats. No campaigns, flows or number health: those are marketing&apos;s.</>,
           <><b>Agent</b>: the inbox and contacts. No campaigns and no stats.</>,
           <><b>Marketing</b>: contacts, lists, segments, templates, media and campaigns. Never sees patient chats, and every campaign
             needs an admin&apos;s approval.</>,
@@ -271,19 +275,19 @@ const account: DocPage = {
               <H>{t("Your status: Online, On break, Offline", "حالتك: Online و On break و Offline")}</H>
               <P>
                 {t(
-                  <>Your status sits at the bottom of the inbox list. Click it to switch between <Ui>Online</Ui> and <Ui>On break</Ui>.{" "}
-                    <b>Offline is automatic</b>: about a minute after you close the app. Colleagues and supervisors see your status when
-                    they assign chats.</>,
-                  <>تظهر حالتك أسفل قائمة المحادثات. اضغط عليها للتبديل بين <Ui>Online</Ui> (متاح) و <Ui>On break</Ui> (في استراحة).{" "}
-                    <b>Offline يحدث تلقائياً</b>: بعد دقيقة تقريباً من إغلاق التطبيق. يرى الزملاء والمشرفون حالتك عند إسناد المحادثات.</>,
+                  <>Your status is under your name in the left menu: click your initials at the bottom to open it. Click the status to switch between <Ui>Online</Ui> and <Ui>On break</Ui>.{" "}
+                    <b>Offline is automatic</b>: about a minute after you close the app. While you&apos;re offline, your
+                    patients who write also show in Waiting, so a colleague can answer them.</>,
+                  <>تظهر حالتك تحت اسمك في القائمة اليسرى: اضغط على الأحرف الأولى من اسمك في الأسفل لفتحها. اضغط على الحالة للتبديل بين <Ui>Online</Ui> (متاح) و <Ui>On break</Ui> (في استراحة).{" "}
+                    <b>Offline يحدث تلقائياً</b>: بعد دقيقة تقريباً من إغلاق التطبيق. وأنت غير متصل، يظهر مرضاك الذين يكتبون في Waiting أيضاً ليرد عليهم زميل.</>,
                 )}
               </P>
-              <Shot name="agent-status-menu" alt={t("The status menu at the bottom of the inbox", "قائمة الحالة أسفل صندوق المحادثات")} />
+              <Shot name="agent-status-menu" alt={t("The status menu in the left menu", "قائمة الحالة في القائمة اليسرى")} />
               <P>
                 {t(
-                  <>At the end of a shift, use <Ui>Hand over my chats…</Ui> in the same menu. See{" "}
+                  <>To pass all your chats on, use <Ui>Hand over my chats…</Ui> in the same menu. See{" "}
                     <DocLink to="ownership">Assigning & handing over</DocLink>.</>,
-                  <>في نهاية الدوام استخدم <Ui>Hand over my chats…</Ui> من نفس القائمة. راجع{" "}
+                  <>لتسليم كل محادثاتك استخدم <Ui>Hand over my chats…</Ui> من نفس القائمة. راجع{" "}
                     <DocLink to="ownership">إسناد المحادثات وتسليمها</DocLink>.</>,
                 )}
               </P>

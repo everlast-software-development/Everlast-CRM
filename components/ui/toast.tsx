@@ -63,7 +63,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed z-[100] bottom-4 right-4 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none">
+      <div className="fixed z-[9999] bottom-4 right-4 flex flex-col gap-2 w-[calc(100%-2rem)] max-w-sm pointer-events-none">
         {toasts.map((t) => {
           const s = STYLES[t.type];
           const Icon = s.icon;

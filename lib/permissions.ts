@@ -29,7 +29,7 @@ export type Permission =
   | "media:upload" | "media:read" | "media:write"
   | "user:read" | "user:write"
   | "stats:read" | "stats:team" | "stats:marketing" | "stats:spend" | "audit:read" | "clinic:read"
-  | "number:read" | "number:use_any" | "number:write"
+  | "number:read" | "number:use_any" | "number:write" | "number:health"
   | "settings:write"
   | "team:supervise"
   | "appointment:read"

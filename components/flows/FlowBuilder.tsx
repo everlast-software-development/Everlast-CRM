@@ -21,7 +21,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { ClipboardPaste, Copy, CopyPlus, GripVertical, MessageSquare, List, HelpCircle, Tag, UserRound, Flag, FlaskConical, GalleryHorizontal, Images, Redo2, Scissors, Undo2, Wand2 } from "lucide-react";
 import { tidyLayout } from "@/lib/flowLayout";
-import type { AssignableUser, FlowGraph, FlowNames, FlowNodeData, FlowNodeType, FlowValidationError, Template } from "@/types";
+import type { FlowGraph, FlowNames, FlowNodeData, FlowNodeType, FlowValidationError, Template } from "@/types";
 import { ADDABLE_STEPS, STEP_META, defaultData, outputsOf, uid, validateFlow } from "@/lib/flows";
 import { readFlowFile, relinkTemplates } from "@/lib/flowTransfer";
 import { StepNode, type StepFlowNode } from "./StepNode";
@@ -148,7 +148,6 @@ export interface FlowBuilderControl {
 export interface FlowBuilderProps {
   initialGraph: FlowGraph;
   templates: Template[];
-  agents: AssignableUser[];
   readOnly: boolean;
   saving: boolean;
   serverErrors: FlowValidationError[];
@@ -168,7 +167,7 @@ export interface FlowBuilderProps {
 }
 
 // Saving happens from the page header (Save button, Ctrl+S) through controlRef.
-export function FlowBuilder({ initialGraph, templates, agents, readOnly, serverErrors, onSave, onDirtyChange, controlRef, onGraphChange, checkOnOpen = false, arrangeOnOpen = false, names }: FlowBuilderProps) {
+export function FlowBuilder({ initialGraph, templates, readOnly, serverErrors, onSave, onDirtyChange, controlRef, onGraphChange, checkOnOpen = false, arrangeOnOpen = false, names }: FlowBuilderProps) {
   const [nodes, setNodes] = useState<StepFlowNode[]>(() => toRfNodes(initialGraph));
   const [edges, setEdges] = useState<Edge[]>(() => toRfEdges(initialGraph));
   const [selectedId, setSelectedId] = useState<string | null>(initialGraph.nodes[0]?.id ?? null);
@@ -850,7 +849,6 @@ export function FlowBuilder({ initialGraph, templates, agents, readOnly, serverE
             onChange={(update) => updateData(selected.id, update)}
             onDelete={() => deleteNode(selected.id)}
             templates={templates}
-            agents={agents}
             variables={variables}
             readOnly={readOnly}
             names={names}

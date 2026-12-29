@@ -54,7 +54,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
     "flow:results",
     "media:read", "media:write",
     "user:read",
-    "stats:read", "stats:marketing", "number:read", "number:use_any",
+    "stats:read", "stats:marketing", "number:read", "number:use_any", "number:health",
   ],
   SUPERVISOR: [
     "conversation:read", "conversation:write", "conversation:assign",
@@ -67,7 +67,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
     "media:upload", "media:read",
     "number:read", "number:use_any",
     "team:supervise",
-    "campaign:read", "flow:results",
+    "appointment:read",
     "stats:read", "stats:team",
   ],
   DIRECTOR: [
@@ -75,7 +75,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, "*" | Permission[]> = {
     "team:supervise",
     "campaign:read", "flow:results", "flow:steps",
     "user:read",
-    "number:read", "number:use_any",
+    "number:read", "number:use_any", "number:health",
   ],
   AGENT: [
     "conversation:read", "conversation:write", "conversation:assign",

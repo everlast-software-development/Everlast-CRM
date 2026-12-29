@@ -12,67 +12,59 @@ import { AnnotatedShot, type Note, type T } from "../guideKit";
 
 const SUPERVISION_NOTES: Note[] = [
   {
-    x: 13, y: 22.2, lx: 20, ly: 31.6,
-    label: { en: "Who's waiting", ar: "من ينتظر" },
+    x: 13, y: 25, lx: 12, ly: 33.2,
+    label: { en: "Waiting", ar: "Waiting" },
     more: {
-      en: "Patients waiting for a reply now, how many over 30 minutes, and the longest wait. Red means someone is over 30 minutes.",
-      ar: "المرضى الذين ينتظرون الرد الآن، وعدد من تجاوز انتظارهم 30 دقيقة، وأطول مدة انتظار. اللون الأحمر يعني أن أحدهم تجاوز 30 دقيقة.",
+      en: "Patients who need a reply and have no agent, or whose agent is offline: how many are over 30 minutes, and the longest wait. This is the list agents work from.",
+      ar: "مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل: كم منهم تجاوز 30 دقيقة، وأطول مدة انتظار. هذه هي القائمة التي يعمل منها الموظفون.",
     },
   },
   {
-    x: 28.5, y: 22.2, lx: 37, ly: 31.6,
-    label: { en: "Unread", ar: "غير المقروءة" },
+    x: 29, y: 25.6, lx: 31, ly: 33.2,
+    label: { en: "Waiting for their agent", ar: "ينتظرون موظفهم" },
     more: {
-      en: "Open chats with patient messages nobody on the team has opened yet, how many messages that is, and how many of those chats have no owner. Click it to list them.",
-      ar: "المحادثات المفتوحة التي فيها رسائل من المرضى لم يفتحها أحد من الفريق بعد، وعدد هذه الرسائل، وكم منها بلا موظف مسؤول. اضغط عليها لعرضها.",
+      en: "Patients waiting in a chat that an online agent has. That agent should answer them.",
+      ar: "مرضى ينتظرون في محادثة لها موظف متصل. على هذا الموظف الرد عليهم.",
     },
   },
   {
-    x: 44, y: 22.2, lx: 54, ly: 31.6,
-    label: { en: "Answered today", ar: "تم الرد اليوم" },
+    x: 47, y: 27, lx: 53, ly: 33.2,
+    label: { en: "Not resolved", ar: "لم تُنهَ بعد" },
     more: {
-      en: "Patients the team replied to today. Each time a patient writes and someone answers counts once, however many messages the answer took. A patient who wrote last night and got a reply this morning counts today.",
-      ar: "عدد المرضى الذين رد عليهم الفريق اليوم. كل مرة يكتب فيها المريض ويرد عليه أحد تُحسب مرة واحدة، مهما كان عدد رسائل الرد. المريض الذي كتب ليلاً وتلقى الرد صباحاً يُحسب اليوم.",
+      en: "Answered, and the patient is quiet, but the chat is still open. The agent should resolve it or set a follow-up.",
+      ar: "تم الرد والمريض لم يكتب بعد، لكن المحادثة ما زالت مفتوحة. على الموظف إنهاؤها أو وضع متابعة.",
     },
   },
   {
-    x: 75, y: 22.2, lx: 75, ly: 31.6,
-    label: { en: "Follow-ups due", ar: "المتابعات المستحقة" },
+    x: 77, y: 25.4, lx: 78.5, ly: 33.2,
+    label: { en: "Follow-ups due · Answered today", ar: "المتابعات المستحقة · تم الرد اليوم" },
     more: {
-      en: "Chats an agent marked for a follow-up that is due now or overdue.",
-      ar: "محادثات حدّد لها الموظف موعد متابعة حان وقته أو تأخر.",
+      en: "Follow-ups that are due now or late, and how many patients the team answered today with the average first reply.",
+      ar: "المتابعات التي حان وقتها أو تأخرت، وعدد المرضى الذين رد عليهم الفريق اليوم مع متوسط وقت أول رد.",
     },
   },
   {
-    x: 22.7, y: 47, lx: 23, ly: 56,
-    label: { en: "Unassigned", ar: "Unassigned" },
-    more: {
-      en: "Patients nobody has taken yet. Click the card to list only them.",
-      ar: "مرضى لم يستلمهم أي موظف بعد. اضغط على البطاقة لعرضهم فقط.",
-    },
-  },
-  {
-    x: 38, y: 44.8, lx: 50, ly: 60,
+    x: 43.5, y: 53, lx: 50, ly: 61,
     label: { en: "One card per agent", ar: "بطاقة لكل موظف" },
     more: {
-      en: "Online, on break or offline. Top row: open chats, patients waiting on them (\"late\" in red when over 30 minutes) and their unread chats. Bottom row: patients they answered today, messages they sent (Replies) and their average reply time. Click a card to see only their chats.",
-      ar: "حالة الموظف (متصل، في استراحة، غير متصل). الصف الأعلى: محادثاته المفتوحة، والمرضى الذين ينتظرون رده (\"late\" باللون الأحمر بعد 30 دقيقة)، ومحادثاته غير المقروءة. الصف الأسفل: المرضى الذين رد عليهم اليوم (Answered)، والرسائل التي أرسلها (Replies)، ومتوسط وقت الرد. اضغط على البطاقة لعرض محادثاته فقط.",
+      en: "Online, on break or offline. Top row: open chats, patients waiting on them (\"late\" in red when over 30 minutes) and To resolve: answered but not resolved. Bottom row: patients they answered today, messages they sent (Replies) and their average reply time. Click a card to see only their chats.",
+      ar: "حالة الموظف (متصل، في استراحة، غير متصل). الصف الأعلى: محادثاته المفتوحة، والمرضى الذين ينتظرون رده (\"late\" باللون الأحمر بعد 30 دقيقة)، و To resolve: محادثات رد عليها ولم يُنهها. الصف الأسفل: المرضى الذين رد عليهم اليوم (Answered)، والرسائل التي أرسلها (Replies)، ومتوسط وقت الرد. اضغط على البطاقة لعرض محادثاته فقط.",
     },
   },
   {
-    x: 44.9, y: 36.9, lx: 78, ly: 66,
+    x: 86.4, y: 39.8, lx: 80, ly: 64,
     label: { en: "Hand over", ar: "تسليم المحادثات" },
     more: {
-      en: "Moves all of this person's open chats to a colleague or back to the queue. See \"Handing over someone's chats\" below.",
-      ar: "ينقل كل محادثات هذا الموظف المفتوحة إلى زميل أو يعيدها إلى قائمة الانتظار. راجع قسم \"تسليم محادثات موظف\" أدناه.",
+      en: "Moves all of this person's open chats to a colleague, or leaves them with no agent. See \"Handing over someone's chats\" below.",
+      ar: "ينقل كل محادثات هذا الموظف المفتوحة إلى زميل أو يتركها بلا موظف. راجع قسم \"تسليم محادثات موظف\" أدناه.",
     },
   },
   {
-    x: 8.3, y: 64.1, lx: 50, ly: 72,
+    x: 33.6, y: 65.8, lx: 50, ly: 74,
     label: { en: "Chat lists", ar: "قوائم المحادثات" },
     more: {
-      en: "Waiting, Unread, Gone cold (waiting over 24 hours), Asked for an agent (tapped “Contact us” or was handed over by a flow), Just browsed (tapped buttons, never asked for an agent, and nobody on the team wrote to them), Dropped halfway, Follow up and All chats. A green number on a chat is its unread messages. Click a chat to see it in full on the right.",
-      ar: "Waiting، وUnread، وGone cold (انتظار أكثر من 24 ساعة)، وAsked for an agent (ضغط على زر «تواصل معنا» أو حوّله الرد الآلي إلى الفريق)، وJust browsed (ضغط على الأزرار ولم يطلب التحدث مع موظف ولم يراسله أحد من الفريق)، وDropped halfway، وFollow up، وAll chats. الرقم الأخضر على المحادثة هو عدد رسائلها غير المقروءة. اضغط على محادثة لعرضها كاملة على اليمين.",
+      en: "Waiting, With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. The filters under the tabs narrow a list: in Waiting, who asked for an agent or has waited over a day; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
+      ar: "Waiting، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو انتظر أكثر من يوم، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
     },
   },
   {
@@ -87,15 +79,15 @@ const SUPERVISION_NOTES: Note[] = [
 
 const REASSIGN_NOTES: Note[] = [
   {
-    x: 41, y: 61.4, lx: 50, ly: 50,
+    x: 43.5, y: 51.8, lx: 62, ly: 46,
     label: { en: "Who owns the chat", ar: "صاحب المحادثة" },
     more: {
-      en: "Click the owner's name to change it.",
-      ar: "اضغط على اسم صاحب المحادثة لتغييره.",
+      en: "Click the agent's name, or No agent, to change it.",
+      ar: "اضغط على اسم الموظف، أو على No agent، لتغييره.",
     },
   },
   {
-    x: 33.7, y: 66.9, lx: 15, ly: 70,
+    x: 28.6, y: 58.4, lx: 14, ly: 70,
     label: { en: "Assign to me", ar: "Assign to me" },
     more: {
       en: "Take the chat yourself.",
@@ -103,15 +95,15 @@ const REASSIGN_NOTES: Note[] = [
     },
   },
   {
-    x: 33.5, y: 78.4, lx: 15, ly: 84,
+    x: 28.6, y: 70, lx: 14, ly: 82,
     label: { en: "Pick a colleague", ar: "اختر زميلاً" },
     more: {
-      en: "The chat moves to them at once. The dot shows who is online (green) or on break (amber). Unassign puts it back in the queue.",
-      ar: "تنتقل المحادثة إليه فوراً. النقطة توضح من هو متصل (أخضر) أو في استراحة (برتقالي). Unassign يعيدها إلى قائمة الانتظار.",
+      en: "The chat moves to them at once. The dot shows who is online (green) or on break (amber). Remove the agent leaves it with no agent.",
+      ar: "تنتقل المحادثة إليه فوراً. النقطة توضح من هو متصل (أخضر) أو في استراحة (برتقالي). Remove the agent يتركها بلا موظف.",
     },
   },
   {
-    x: 49.1, y: 61.4, lx: 64, ly: 67,
+    x: 50.8, y: 53.6, lx: 62, ly: 60,
     label: { en: "How long they've waited", ar: "مدة الانتظار" },
     more: {
       en: "Grey, then amber after 15 minutes, red after 30.",
@@ -119,7 +111,7 @@ const REASSIGN_NOTES: Note[] = [
     },
   },
   {
-    x: 86, y: 61.4, lx: 85, ly: 72,
+    x: 88, y: 54.8, lx: 85, ly: 64,
     label: { en: "Open in inbox · Reply", ar: "Open in inbox · Reply" },
     more: {
       en: "Open the chat in the inbox to read it all or answer the patient yourself.",
@@ -131,14 +123,14 @@ const REASSIGN_NOTES: Note[] = [
 const HANDOVER_NOTES: Note[] = [
   {
     x: 38.4, y: 42.3, lx: 22, ly: 29.6,
-    label: { en: "Back to the queue", ar: "Back to the queue" },
+    label: { en: "No one for now", ar: "No one for now" },
     more: {
-      en: "Their chats become unassigned, and whoever is free picks them up.",
-      ar: "تصبح محادثاته غير مُسندة، ويستلمها أي موظف متاح.",
+      en: "Their chats have no agent. Patients still waiting go to Waiting, and the first agent to reply takes each chat.",
+      ar: "تصبح محادثاته بلا موظف. المرضى الذين ما زالوا ينتظرون يظهرون في Waiting، وأول موظف يرد يأخذ المحادثة.",
     },
   },
   {
-    x: 38.4, y: 53.7, lx: 18, ly: 57,
+    x: 38.4, y: 49.5, lx: 18, ly: 57,
     label: { en: "Or one colleague", ar: "أو زميل واحد" },
     more: {
       en: "All the open chats go to that person.",
@@ -146,7 +138,7 @@ const HANDOVER_NOTES: Note[] = [
     },
   },
   {
-    x: 59.7, y: 70.4, lx: 78, ly: 72,
+    x: 62, y: 71.3, lx: 78, ly: 72,
     label: { en: "Hand over", ar: "Hand over" },
     more: {
       en: "Moves the chats now. Patients don't see any change.",
@@ -331,11 +323,21 @@ const TEXT = {
     en: "Every patient should get a reply within 30 minutes of working time. Quiet hours (21:00–09:00) don't count, so a message sent at night starts the clock at 09:00.",
     ar: "يجب أن يحصل كل مريض على رد خلال 30 دقيقة من وقت العمل. ساعات الهدوء (21:00–09:00) لا تُحسب، فالرسالة التي تصل ليلاً يبدأ حسابها من الساعة 09:00.",
   },
+  who: { en: "Who answers whom", ar: "من يرد على من" },
+  whoText: {
+    en: "Nobody is given chats. The first agent to send a message gets the chat, and it stays with them until they resolve it. Watch two things: Waiting should stay short, and To resolve on each card shows who forgets to resolve finished chats.",
+    ar: "لا تُوزَّع المحادثات على أحد. أول موظف يرسل رسالة يأخذ المحادثة وتبقى معه حتى ينهيها. راقب أمرين: أن تبقى قائمة Waiting قصيرة، ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
+  },
+  journeyTitle: { en: "What the patient did first", ar: "ماذا فعل المريض أولاً" },
+  journey: {
+    en: "Open a chat of someone who came from a campaign: Patient journey lists the campaign, every button they tapped with its time, when they asked for an agent, and who answered after how long.",
+    ar: "افتح محادثة مريض جاء من حملة: يعرض قسم Patient journey الحملة، وكل زر ضغط عليه ووقته، ومتى طلب موظفاً، ومن رد عليه وبعد كم من الوقت.",
+  },
   move: { en: "Moving a chat to someone else", ar: "نقل محادثة إلى موظف آخر" },
   moveSteps: [
     { en: "On Supervision, click the chat in the list. It opens on the right.", ar: "في صفحة Supervision اضغط على المحادثة في القائمة، فتظهر على اليمين." },
     { en: "Click the owner's name.", ar: "اضغط على اسم صاحب المحادثة." },
-    { en: "Pick a colleague, Assign to me, or Unassign.", ar: "اختر زميلاً، أو Assign to me، أو Unassign." },
+    { en: "Pick a colleague, Assign to me, or Remove the agent.", ar: "اختر زميلاً، أو Assign to me، أو Remove the agent." },
   ],
   otherLineTitle: { en: "A chat on another line", ar: "محادثة على رقم آخر" },
   otherLine: {
@@ -344,12 +346,12 @@ const TEXT = {
   },
   handover: { en: "Handing over someone's chats", ar: "تسليم محادثات موظف" },
   handoverText: {
-    en: "When an agent goes home, on a break, or is off sick, move all their open chats in one go.",
-    ar: "عندما ينهي موظف دوامه أو يأخذ استراحة أو يتغيب، انقل كل محادثاته المفتوحة دفعة واحدة.",
+    en: "At the end of a normal shift you don't need this: once an agent is offline, their waiting patients show in Waiting by themselves. Use it when someone is away for longer, to move all their open chats in one go.",
+    ar: "لا تحتاج هذا في نهاية الدوام العادي: عندما يصبح الموظف غير متصل يظهر مرضاه المنتظرون في Waiting تلقائياً. استخدمه عندما يغيب الموظف مدة أطول، لنقل كل محادثاته المفتوحة دفعة واحدة.",
   },
   handoverSteps: [
     { en: "On their card on Supervision, click the ⇄ button.", ar: "في بطاقة الموظف في صفحة Supervision اضغط على زر ⇄." },
-    { en: "Choose Back to the queue, or one colleague.", ar: "اختر Back to the queue أو زميلاً واحداً." },
+    { en: "Choose No one for now, or one colleague.", ar: "اختر No one for now أو زميلاً واحداً." },
     { en: "Press Hand over.", ar: "اضغط Hand over." },
   ],
   handoverNote: {
@@ -374,8 +376,8 @@ const TEXT = {
   ],
   noOffersTitle: { en: "No offers here", ar: "لا عروض هنا" },
   noOffers: {
-    en: "These messages can't mention offers, discounts or prices, in the text, the buttons or the links. The app stops you while you type, and WhatsApp can still decide a message is marketing. If it does, agents can't use it: delete it and write it again without that wording. Offers go through Campaigns.",
-    ar: "لا يمكن أن تذكر هذه الرسائل عروضاً أو خصومات أو أسعاراً، لا في النص ولا في الأزرار ولا في الروابط. يمنعك التطبيق أثناء الكتابة، وقد يقرر واتساب مع ذلك أن الرسالة تسويقية. في هذه الحالة لا يستطيع الموظفون استخدامها: احذفها واكتبها من جديد بدون تلك الكلمات. العروض تُرسل من خلال Campaigns.",
+    en: "These messages can't mention offers, discounts or prices, in the text, the buttons or the links. The app stops you while you type, and WhatsApp can still decide a message is marketing. If it does, agents can't use it: delete it and write it again without that wording. Offers are sent by marketing, in a campaign.",
+    ar: "لا يمكن أن تذكر هذه الرسائل عروضاً أو خصومات أو أسعاراً، لا في النص ولا في الأزرار ولا في الروابط. يمنعك التطبيق أثناء الكتابة، وقد يقرر واتساب مع ذلك أن الرسالة تسويقية. في هذه الحالة لا يستطيع الموظفون استخدامها: احذفها واكتبها من جديد بدون تلك الكلمات. العروض يرسلها فريق التسويق في حملة.",
   },
   deleteNote: {
     en: "Deleting a template also removes it from WhatsApp, and its name can't be used again for 30 days.",
@@ -407,6 +409,9 @@ function SupervisorGuide({ lang }: { lang: Lang }) {
       <P>{t(TEXT.supervisionText)}</P>
       <AnnotatedShot name="guide-sup-supervision" alt="The Supervision page" notes={SUPERVISION_NOTES} lang={lang} />
       <Callout tone="tip" title={t(TEXT.targetTitle)}>{t(TEXT.target)}</Callout>
+      <H>{t(TEXT.who)}</H>
+      <P>{t(TEXT.whoText)}</P>
+      <Callout tone="note" title={t(TEXT.journeyTitle)}>{t(TEXT.journey)}</Callout>
 
       <H>{t(TEXT.move)}</H>
       <Steps items={TEXT.moveSteps.map(t)} />

@@ -37,7 +37,7 @@ export const STEP_META: Record<FlowNodeType, StepMeta> = {
     color: "#9CA3AF",
   },
   tag: { label: "Tag", hint: "Add a tag to the customer", color: "#4AA7C2" },
-  assign: { label: "Hand to agent", hint: "Assign the chat to a person — automation stops", color: "#C8475B" },
+  assign: { label: "Hand to agent", hint: "Send the patient to Waiting for an agent — automation stops", color: "#C8475B" },
   end: { label: "End", hint: "Optionally send a last message, then stop", color: "#6B7280" },
 };
 
@@ -143,7 +143,7 @@ export function previewOf(node: { type: FlowNodeType; data: FlowNodeData }): str
     case "tag":
       return d.tag ? `Adds “${d.tag}”` : "No tag yet";
     case "assign":
-      return d.agentId ? "To a specific agent" : "To the team (unassigned queue)";
+      return "To Waiting: the first agent to reply takes it";
     case "end":
       return d.text || "Ends silently";
   }

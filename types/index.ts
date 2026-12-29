@@ -37,7 +37,7 @@ export interface Conversation {
   customerId?: string | number;
   customer?: Customer;
   assignedAgentId: number | null;
-  assignedAgent: { id: number; name?: string | null; username: string } | null;
+  assignedAgent: { id: number; name?: string | null; username: string; status?: "ONLINE" | "OFFLINE" | "ON_BREAK" } | null;
   // The store's AI is answering this chat (since then); null = it isn't.
   aiActiveAt?: string | null;
   // When the store's AI last handed this chat to the team.
@@ -761,19 +761,75 @@ export interface ConfiguredNumbersResponse {
 
 // ── Inbox workflow ────────────────────────────────────────────────────────────
 
-/** The inbox's server-side work queues. See getAllConversations on the API. */
-export type ConversationView = "all" | "mine" | "unassigned" | "waiting" | "campaign_replies" | "follow_ups" | "resolved";
+/**
+ * The inbox's tabs. Where a chat belongs is decided on the API
+ * (utils/chatPlaces.js), shared with the Supervision page. "all" is what search
+ * looks through.
+ */
+export type ConversationView = "waiting" | "mine" | "browsing" | "follow_ups" | "all";
+
+/** The filters inside Waiting and Browsing (same names as the API's query). */
+export interface ChatFilters {
+  /** Waiting: asked for an agent, new, back after resolved, or their agent is offline. */
+  reason?: "asked" | "new" | "back" | "away";
+  wait?: "lt15" | "15to30" | "gt30" | "gt1d";
+  /** Waiting: the 24-hour reply window closes in the next hours. */
+  closing?: "1";
+  campaignId?: string;
+  /** Browsing: what they looked at. */
+  interest?: string;
+  /** Browsing: active in the last 1, 3 or 7 days. */
+  active?: "1" | "3" | "7";
+  /** Browsing: still inside the 24-hour window. */
+  canWrite?: "1";
+  /** Browsing, Supervision only: stopped halfway through a flow. */
+  halfway?: "1";
+}
+
+/** What the campaign and interest filters offer, most chats first. */
+export interface ChatFilterOptions {
+  campaigns: { id: number; name: string; count: number }[];
+  interests: { value: string; count: number }[];
+}
 
 export interface ConversationCounts {
+  /** Patients who need a person and have no agent, or whose agent is offline. */
+  waiting: number;
   mine: number;
-  unassigned: number;
-  /** Patients waiting for a person (no reply from the team yet). */
-  waiting?: number;
-  campaign_replies: number;
+  /** Of mine, those where the patient is waiting for my reply. */
+  mine_needs_reply: number;
+  browsing: number;
   /** My follow-ups: chats I own, or unassigned ones I set to Follow up. */
   follow_ups: number;
   /** Of those, the ones due now or overdue. */
   follow_ups_due: number;
+}
+
+/** What resolving several chats did (POST /conversations/resolve). */
+export interface BulkResolveResult {
+  resolved: number[];
+  /** The patient wrote again meanwhile: left open. */
+  wroteAgain: number[];
+  notYours: number[];
+}
+
+/** One thing a patient did: the campaign that reached them, a tap, an answer… */
+export interface JourneyStep {
+  kind: "campaign" | "tap" | "answer" | "reply" | "asked";
+  text: string | null;
+  at: string;
+}
+
+/** What a patient did before they needed a person (API: utils/patientJourney.js). */
+export interface PatientJourney {
+  interest: string | null;
+  /** When they asked for an agent, if they did. */
+  askedAt: string | null;
+  stillWaiting: boolean;
+  answered: { at: string; by: PersonRef | null } | null;
+  /** Their latest visit, oldest first. */
+  steps: JourneyStep[];
+  earlier: JourneyStep[];
 }
 
 /** Socket "follow_up.due": sent to the agent responsible, on every line. */
@@ -1084,13 +1140,6 @@ export interface WebsiteTemplateInput {
   buttons: TemplateButton[] | null;
 }
 
-// Giving each new chat to one online agent automatically (the API's utils/autoAssign.js).
-export interface AutoAssignSetting {
-  enabled: boolean;
-  /** An automatically given chat still unanswered this long goes back to Unassigned (0 = never). */
-  replyWithinMinutes?: number;
-}
-
 // The store's AI answering chats nobody owns (the API's utils/aiAssistant.js).
 export interface AiAssistantSetting {
   enabled: boolean;
@@ -1106,7 +1155,6 @@ export interface WorkspaceSettings {
   quietHours: QuietHoursSetting;
   campaignSafety: CampaignSafetySetting;
   testPhones: TestPhonesSetting;
-  autoAssign: AutoAssignSetting;
   aiAssistant?: AiAssistantSetting;
 }
 
@@ -1167,10 +1215,14 @@ export interface SupervisionAgent {
   username: string;
   role: UserRole;
   status: "ONLINE" | "OFFLINE" | "ON_BREAK";
+  // Admins are listed to admins only: they answer, but never own chats.
+  isAdmin: boolean;
   lastActiveAt: string | null;
   openChats: number;
   waiting: number;
   waitingOverSla: number;
+  // Their chats where the patient has been answered and nobody resolved it.
+  answeredNotResolved: number;
   // Messages they sent today.
   repliesToday: number;
   // Patients they answered today: one per wait they replied to, however many
@@ -1190,9 +1242,18 @@ export interface SupervisionOverview {
   kpis: {
     waiting: number;
     waitingOverSla: number;
+    // Of those waiting: no agent at all, and an agent who is offline.
     unassignedWaiting: number;
-    // Patients waiting more than a day (the "Gone cold" tab).
+    agentOfflineWaiting: number;
+    // Patients waiting more than a day.
     goneCold: number;
+    // Waiting for the agent who has their chat (not part of "waiting").
+    waitingWithAgents: number;
+    waitingWithAgentsOverSla: number;
+    // Agents' chats that were answered and never resolved.
+    answeredNotResolved: number;
+    // Only tapping buttons.
+    browsing: number;
     longestWaitMinutes: number;
     droppedHalfwayToday: number;
     flowsStartedToday: number;
@@ -1220,11 +1281,9 @@ export interface SupervisionFlowState {
   updatedAt: string;
 }
 
-// waiting = started waiting in the last 24h; cold = waiting longer than that.
-// unread = patient messages nobody on the team has opened yet.
-// browsed = tapped our buttons but never wanted a person; asked_agent = tapped
-// "Contact us" or was handed over by the flow.
-export type SupervisionFilter = "waiting" | "unread" | "cold" | "halfway" | "browsed" | "asked_agent" | "follow_up" | "all";
+// The page's tabs: the same places, by the same rules, as the inbox
+// (the API's utils/chatPlaces.js).
+export type SupervisionFilter = "waiting" | "with_agents" | "browsing" | "follow_up" | "resolved" | "all";
 
 // The same patient's chat on another line (the list shows one row per patient).
 export interface SupervisionOtherChat {
@@ -1244,9 +1303,17 @@ export interface SupervisionConversation {
   id: number;
   customer: { id: number; name: string | null; phone: string };
   whatsappNumber: { id: number; label: string };
-  assignedAgent: PersonRef | null;
+  assignedAgent: (PersonRef & { status?: "ONLINE" | "OFFLINE" | "ON_BREAK" }) | null;
   status: "OPEN" | "PENDING" | "RESOLVED";
   unreadCount: number;
+  lastCustomerMessageAt: string | null;
+  handedOffAt: string | null;
+  reopenedAt: string | null;
+  browsingAt: string | null;
+  lastTap: string | null;
+  lastTapAt: string | null;
+  interest: string | null;
+  lastCampaign: { id: number; name: string } | null;
   lastMessage: string | null;
   lastMessageAt: string | null;
   lastSenderType: "CUSTOMER" | "AGENT" | "BOT" | null;
@@ -1283,6 +1350,8 @@ export interface SupervisionTimeline {
   overSla: boolean;
   slaMinutes: number;
   notes: ConversationNote[];
+  // Campaign, taps, answers and when they asked for an agent; null when none.
+  journey: PatientJourney | null;
   flowRuns: SupervisionFlowState[];
   messages: {
     id: number;

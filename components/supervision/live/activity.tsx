@@ -116,6 +116,17 @@ export function describeActivity(a: SupervisionActivity): Described {
 
     case "conversation.status_changed": {
       const status = str(d, "status") ?? "";
+      // No one behind it: the patient wrote in a resolved chat, which reopened it.
+      if (status === "OPEN" && !actor) {
+        return {
+          icon: <CircleCheck className={icon} />,
+          tone: "sky",
+          title: <><B>{patient}</B> came back</>,
+          text: extra,
+          notify: false,
+          plainTitle: `${patient} came back`,
+        };
+      }
       const word = STATUS_WORD[status] ?? `set ${humanizeKey(status || "status")}`;
       return {
         icon: <CircleCheck className={icon} />,

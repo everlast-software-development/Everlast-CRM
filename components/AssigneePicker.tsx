@@ -37,9 +37,10 @@ function initials(u: { name?: string | null; username: string }): string {
 /**
  * Who owns this conversation, and the control to change it.
  *
- * The owner decides (server rule, utils/conversationAssignment.js): the owner
- * and supervisors/admins can assign to me, hand off to someone else, or release
- * it to the Unassigned queue; an unassigned chat is anyone's. On a colleague's
+ * A chat becomes an agent's with the first message they send; there is nothing
+ * to pick up here. The owner decides from then on (server rule,
+ * utils/conversationAssignment.js): the owner and supervisors/admins can hand it
+ * to someone else, or let it go. On a colleague's
  * chat an agent sees who owns it and can only take it over — while the owner
  * is on a break or offline, after confirming.
  *
@@ -113,13 +114,13 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
     }
   }
 
-  const label = assignee ? displayName(assignee) : "Unassigned";
+  const label = assignee ? displayName(assignee) : "No agent";
 
   // Read-only for anyone who can't assign — they still see who owns it.
   if (!canAssign) {
     return (
       <span className="text-[11px] font-medium text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
-        {assignee ? `@ ${label}` : "Unassigned"}
+        {assignee ? `@ ${label}` : label}
       </span>
     );
   }
@@ -137,7 +138,7 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
         disabled={saving}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={assignee ? `Assigned to ${label}` : "Nobody owns this conversation"}
+        title={assignee ? `${label} has this chat` : "No agent has this chat. The first one to reply takes it."}
         className={`flex items-center gap-1.5 h-8 pl-1 pr-2 rounded-full border text-[12px] font-medium transition-colors disabled:cursor-wait ${
           assignee
             ? "border-gray-200 text-gray-700 hover:bg-gray-50"
@@ -155,7 +156,7 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
             <UserRound className="w-3.5 h-3.5" />
           </span>
         )}
-        <span className="max-w-[120px] truncate">{label}</span>
+        <span className="hidden sm:block max-w-[120px] truncate">{label}</span>
         <ChevronDown className="w-3.5 h-3.5 text-gray-400" />
       </button>
 
@@ -179,7 +180,7 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
               aria-label="Assign conversation"
               className="absolute right-0 top-10 z-[61] w-[240px] max-h-[60vh] overflow-y-auto bg-white border border-gray-100 rounded-xl shadow-lg py-1.5"
             >
-              {canOwn && !isMine && (
+              {canOwn && !isMine && leadsTeam && (
                 <button
                   type="button"
                   role="option"
@@ -228,7 +229,7 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
                     onClick={() => assign(null)}
                     className="w-full flex items-center gap-2.5 px-3 py-2 text-left text-[13px] text-gray-500 hover:bg-gray-50"
                   >
-                    <UserMinus className="w-4 h-4" /> {isMine ? "Release to the queue" : "Unassign"}
+                    <UserMinus className="w-4 h-4" /> {isMine ? "Let this chat go" : "Remove the agent"}
                   </button>
                 </div>
               )}
@@ -271,7 +272,8 @@ function ColleagueMenu({
         </span>
       </div>
       <p className="text-[11.5px] text-gray-500 leading-snug mt-2.5">
-        Only {name} or a supervisor can hand this chat to someone else or change its follow-up. You can still read and reply.
+        Only {name} or a supervisor can hand this chat to someone else or change its follow-up.
+        {online ? ` You can read it, but not reply while ${name} is online.` : ""}
       </p>
 
       {canOwn && (

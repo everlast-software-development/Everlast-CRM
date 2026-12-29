@@ -151,7 +151,7 @@ const approval: DocPage = {
       <H>The daily messaging limit</H>
       <P>
         Meta limits how many different people a line can start conversations with in any 24 hours: 250, 1K, 2K, 10K, 100K or unlimited.
-        See the line&apos;s tier on {ctx.can("stats:read") ? <DocLink to="number-health">Number Health</DocLink> : "Number Health"}.
+        See the line&apos;s tier on {ctx.can("number:health") ? <DocLink to="number-health">Number Health</DocLink> : "Number Health"}.
       </P>
       <Callout tone="warn">
         Over the limit, you&apos;re asked to confirm (<Ui>Send anyway</Ui> / <Ui>Approve anyway</Ui>). Messages past the limit fail and
@@ -309,7 +309,7 @@ const flows: DocPage = {
           ["Carousel template", "An approved carousel template (paid per send)"],
           ["Question", "Asks something and saves the answer (text, date, number, phone or email); asks again if it doesn't fit"],
           ["Tag", "Adds a tag to the patient"],
-          ["Hand to agent", "Assigns the chat to a person (or leaves it Unassigned) and stops the automation"],
+          ["Hand to agent", "Stops the automation and puts the patient in the inbox's Waiting tab, with every button they tapped. The first agent to reply takes the chat"],
           ["End", "An optional closing message, then stop"],
         ]}
       />

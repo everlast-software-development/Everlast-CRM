@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Fragment, useState, useEffect, useLayoutEffect, useRef, startTransition, lazy, Suspense } from "react";
+import { Fragment, useState, useEffect, useLayoutEffect, useCallback, useRef, startTransition, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
@@ -27,6 +27,7 @@ import {
   MessageSquareText,
   MapPin,
   AlertTriangle,
+  UserRound,
 } from "lucide-react";
 import { isUnsupportedMessage, parseLocationMessage, UNSUPPORTED_LABEL } from "@/lib/specialMessages";
 import {
@@ -79,15 +80,25 @@ import { isWindowClosed } from "@/lib/messagingWindow";
 import { AssigneePicker } from "@/components/AssigneePicker";
 import { ResolveButton } from "@/components/ResolveButton";
 import { AiHandoffBanner } from "@/components/AiHandoffBanner";
+import { JourneyBar } from "@/components/inbox/PatientJourney";
 import { ChatViewers } from "@/components/ChatViewers";
 import { ConversationOutcomeControl } from "@/components/ConversationOutcomeControl";
 import { OptOutBanner, isMarketingTemplate, isOptedOut, useOptOutState, type OptOutState } from "@/components/OptOut";
-import type { InboxConversation } from "@/lib/chatOutcome";
+import { personName, type InboxConversation } from "@/lib/chatOutcome";
 
 /** The server refused a send because the 24-hour window is closed. */
 function isWindowClosedError(err: unknown): boolean {
   return err instanceof ApiError && err.code === "WINDOW_CLOSED";
 }
+
+// Nothing went out: a colleague answered first, or has this chat. (Unlike a
+// failed delivery, which stays on screen as a failed message.)
+const NOT_SENT_CODES = ["COLLEAGUE_REPLIED", "OWNER_ONLINE", "ASSIGNED_TO_OTHER"];
+const notSentCode = (err: unknown) => (err instanceof ApiError && err.code && NOT_SENT_CODES.includes(err.code) ? err.code : null);
+
+/** What every send carries for the server's checks (the API's utils/sendGate.js). */
+type SendChecks = { confirmOtherOwner?: boolean; lastSeenMessageId?: number };
+type GuardedSend = <T>(lastSeenMessageId: number | undefined, send: (checks: SendChecks) => Promise<T>) => Promise<T>;
 
 /**
  * "↩ Reply to <campaign>" above a patient message the server attributed to a
@@ -656,15 +667,18 @@ function MediaPreviewPanel({
   onClose,
   onAddMore,
   onRemove,
+  initialCaptions,
 }: {
   files: File[];
+  /** Captions typed before a send that was stopped. */
+  initialCaptions: string[];
   onSend: (files: File[], captions: string[]) => void;
   onClose: () => void;
   onAddMore: (f: File[]) => void;
   onRemove: (index: number) => void;
 }) {
   const [activeIdx, setActiveIdx] = useState(0);
-  const [captions, setCaptions] = useState<string[]>([]);
+  const [captions, setCaptions] = useState<string[]>(initialCaptions);
   const [previews, setPreviews] = useState<string[]>([]);
   const addMoreRef = useRef<HTMLInputElement>(null);
 
@@ -843,6 +857,8 @@ function TemplatePickerModal({
   onSent,
   beforeSend,
   guardedSend,
+  newestMessageId,
+  onNotSent,
   optOut,
 }: {
   conversationId: string;
@@ -851,16 +867,22 @@ function TemplatePickerModal({
   agentName: string;
   onClose: () => void;
   onSent: () => void;
-  /** Asks "reply anyway?" when a colleague owns the chat; false = cancelled. */
+  /** Whether this person may write here now; asks "reply anyway?" when needed. */
   beforeSend: () => Promise<boolean>;
   /** Sends, re-asking once if the server says a colleague owns the chat. */
-  guardedSend: <T>(send: (confirmOtherOwner: boolean) => Promise<T>) => Promise<T>;
+  guardedSend: GuardedSend;
+  /** The newest message on screen, read when the picker opens. */
+  newestMessageId: () => number | undefined;
+  /** The server stopped it (a colleague replied, or has the chat): true when handled. */
+  onNotSent: (err: unknown) => boolean;
   /** The patient's marketing opt-out: warns before choosing, marks marketing templates. */
   optOut: OptOutState | null;
 }) {
   // One id for this template send: a double click returns the first send.
   const clientIdRef = useRef(crypto.randomUUID());
   const sendingRef = useRef(false);
+  const lastSeenRef = useRef<number | undefined>(undefined);
+  useEffect(() => { lastSeenRef.current = newestMessageId(); }, [newestMessageId]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [loadingTpls, setLoadingTpls] = useState(true);
   const [selected, setSelected] = useState<Template | null>(null);
@@ -935,12 +957,16 @@ function TemplatePickerModal({
     setSending(true);
     setError(null);
     try {
-      await guardedSend((confirmOtherOwner) =>
-        apiSendTemplate(conversationId, templateId, { clientMessageId: clientIdRef.current, confirmOtherOwner, fields }),
+      await guardedSend(lastSeenRef.current, (checks) =>
+        apiSendTemplate(conversationId, templateId, { clientMessageId: clientIdRef.current, ...checks, fields }),
       );
       onSent();
       onClose();
     } catch (err) {
+      if (onNotSent(err)) {
+        onClose();
+        return;
+      }
       const msg = err instanceof Error ? err.message : "Failed to send template";
       if (err instanceof ApiError && err.code === "OPTED_OUT") {
         setError(`This patient opted out of marketing (${err.details?.scope === "all" ? "all lines" : "this line"}), so marketing templates can't be sent.`);
@@ -1131,19 +1157,13 @@ export default function ConversationPage() {
   const router = useRouter();
   const toast = useToast();
   const { resolvedTheme } = useTheme();
-  const { conversations, loading: conversationsLoading, markRead } = useConversationsContext();
-  const conversation = conversations.find((c) => String(c.id ?? c._id) === id);
+  const { openChat: conversation, openChatMissing, markRead } = useConversationsContext();
   // Conversation ids are global integers, so a bookmarked or pasted link can
-  // point at a thread belonging to a different WhatsApp number. Once the list has
-  // loaded and the id still isn't in it, this thread is not on the active number
-  // — go back to the inbox rather than rendering a headless conversation.
-  //
-  // Guarded on !loading so it cannot fire during the normal load window, and on
-  // length so an empty inbox doesn't bounce the user in a loop.
-  const conversationMissing = !conversationsLoading && !conversation && conversations.length > 0;
+  // point at a chat on another WhatsApp number: back to the inbox rather than
+  // an empty chat.
   useEffect(() => {
-    if (conversationMissing) router.replace("/chats");
-  }, [conversationMissing, router]);
+    if (openChatMissing) router.replace("/chats");
+  }, [openChatMissing, router]);
   const customer = conversation?.customer ?? null;
 
   const {
@@ -1155,9 +1175,10 @@ export default function ConversationPage() {
     appendOptimistic,
     confirmOptimistic,
     discardOptimistic,
+    syncLatest,
     typingUsers,
   } = useMessages(id);
-  const { can } = useCurrentUser();
+  const { can, me } = useCurrentUser();
   // Marketing opt-out (this line / all lines): banner, Follow up menu, template picker.
   const optOut = useOptOutState(id);
 
@@ -1190,6 +1211,7 @@ export default function ConversationPage() {
   const [templatePickerOpen, setTemplatePickerOpen] = useState(false);
   const [reengagementOpen, setReengagementOpen] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [pendingCaptions, setPendingCaptions] = useState<string[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragCounterRef = useRef(0);
@@ -1328,7 +1350,9 @@ export default function ConversationPage() {
   // bottom and push the content down — which used to leave a freshly opened
   // chat sitting above its real last message. While the reader is at the
   // bottom, every media load keeps it there. (load doesn't bubble, so listen
-  // in the capture phase.) Scrolling up stops this, as it should.
+  // in the capture phase.) The same goes for anything that opens above or below
+  // the messages, such as the patient's journey: it makes this area shorter.
+  // Scrolling up stops this, as it should.
   useEffect(() => {
     const el = messagesContainerRef.current;
     if (!el) return;
@@ -1337,7 +1361,10 @@ export default function ConversationPage() {
     };
     el.addEventListener("load", stick, true);
     el.addEventListener("loadedmetadata", stick, true);
+    const resized = new ResizeObserver(stick);
+    resized.observe(el);
     return () => {
+      resized.disconnect();
       el.removeEventListener("load", stick, true);
       el.removeEventListener("loadedmetadata", stick, true);
     };
@@ -1354,6 +1381,44 @@ export default function ConversationPage() {
       prevScrollHeightRef.current = el.scrollHeight;
       loadMore();
     }
+  }
+
+  // ── "Someone else answered first" ──────────────────────────────────────
+  // The newest message this screen has shown, and the newest one when the
+  // current draft was started. A colleague's message after that point stops the
+  // draft from going out (the API's utils/sendGate.js), so two people never
+  // write to the same patient at the same moment.
+  const newestRef = useRef<{ chat: string; id: number }>({ chat: id, id: 0 });
+  const draftSeenRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (newestRef.current.chat !== id) newestRef.current = { chat: id, id: 0 };
+    for (const m of messages) {
+      const n = Number(m.id ?? m._id);
+      if (Number.isInteger(n) && n > newestRef.current.id) newestRef.current.id = n;
+    }
+  }, [id, messages]);
+  const newestMessageId = useCallback(() => newestRef.current.id || undefined, []);
+  const hasDraft = message.trim() !== "" || pendingFiles.length > 0;
+  useEffect(() => {
+    draftSeenRef.current = hasDraft ? newestMessageId() : undefined;
+  }, [hasDraft, newestMessageId]);
+
+  // Nothing was sent and the draft is back in the box: show why, with the
+  // colleague's message on screen. Sending again after reading it goes through.
+  function handleNotSent(err: unknown): boolean {
+    const code = notSentCode(err);
+    if (!code) return false;
+    if (code === "COLLEAGUE_REPLIED") {
+      const theirs = Number((err as ApiError).details?.messageId);
+      if (theirs > newestRef.current.id) newestRef.current.id = theirs;
+      // Stopped once is enough: what's typed from here on was typed after it.
+      draftSeenRef.current = newestRef.current.id;
+      isNearBottomRef.current = true;
+      void syncLatest();
+    }
+    // Cancelling "reply anyway?" needs no message.
+    if (code !== "ASSIGNED_TO_OTHER") toast.info((err as ApiError).message);
+    return true;
   }
 
   // Fetch names for any agent senderIds not already known. Messages from the
@@ -1436,31 +1501,43 @@ export default function ConversationPage() {
     setOwnerPrompt(null);
     resolve?.(ok);
   }
-  // True when this person may send here now: free chats and their own chats
-  // straight away; a colleague's chat after one "reply anyway" per chat.
+  // Whose chat it is decides whether this person may write here now:
+  //   nobody's, theirs, or a resolved one → yes (it becomes theirs)
+  //   their agent is offline and the patient is waiting → yes, they take it over
+  //   their agent is online → agents can't; supervisors and admins are asked
+  //   otherwise → "reply anyway?", once per chat
+  const owner = conversation?.assignedAgent ?? null;
+  const isColleagues = !!owner && String(owner.id) !== String(me?.id ?? user?.id);
+  const canOwn = me?.role !== "ADMIN";
+  const takesOver = isColleagues && canOwn && owner.status === "OFFLINE" && !!(conversation as InboxConversation | null)?.awaitingReplySince;
+  const ownerHasIt = isColleagues && owner.status === "ONLINE" && !can("team:supervise");
+
   async function confirmOwnership(): Promise<boolean> {
-    const owner = conversation?.assignedAgent;
-    if (!owner || String(owner.id) === String(user?.id) || ownerOkRef.current === id) return true;
-    const ok = await askReplyAnyway(owner.name || owner.username);
+    if (!isColleagues || takesOver || ownerOkRef.current === id) return true;
+    if (ownerHasIt) {
+      toast.info(`${personName(owner)} is online and has this chat. Ask them to hand it over, or ask a supervisor.`);
+      return false;
+    }
+    const ok = await askReplyAnyway(personName(owner));
     if (ok) ownerOkRef.current = id;
     return ok;
   }
   // Sends; if the server says a colleague owns the chat (this screen was out of
   // date), asks once and retries with the same message id — never a duplicate.
-  async function guardedSend<T>(send: (confirmOtherOwner: boolean) => Promise<T>): Promise<T> {
+  const guardedSend: GuardedSend = async (lastSeenMessageId, send) => {
     try {
-      return await send(ownerOkRef.current === id);
+      return await send({ lastSeenMessageId, confirmOtherOwner: ownerOkRef.current === id });
     } catch (err) {
-      if (err instanceof ApiError && err.code === "ASSIGNED_TO_OTHER") {
-        const owner = (err.details as { assignee?: { name?: string | null; username: string } | null } | undefined)?.assignee;
-        if (await askReplyAnyway(owner ? owner.name || owner.username : "a colleague")) {
+      if (notSentCode(err) === "ASSIGNED_TO_OTHER") {
+        const assignee = (err as ApiError).details?.assignee as { name?: string | null; username: string } | null | undefined;
+        if (await askReplyAnyway(assignee ? personName(assignee) : "a colleague")) {
           ownerOkRef.current = id;
-          return await send(true);
+          return await send({ lastSeenMessageId, confirmOtherOwner: true });
         }
       }
       throw err;
     }
-  }
+  };
 
   async function handleSend() {
     const text = message.trim();
@@ -1470,6 +1547,7 @@ export default function ConversationPage() {
       sendingRef.current = false;
       return;
     }
+    const lastSeen = draftSeenRef.current;
     setMessage("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
     setSending(true);
@@ -1501,8 +1579,8 @@ export default function ConversationPage() {
 
     try {
       const clientMessageId = crypto.randomUUID();
-      const res = await guardedSend((confirmOtherOwner) =>
-        apiSendMessage(id, text, undefined, "TEXT", quotedMsg?.id ?? undefined, { clientMessageId, confirmOtherOwner }),
+      const res = await guardedSend(lastSeen, (checks) =>
+        apiSendMessage(id, text, undefined, "TEXT", quotedMsg?.id ?? undefined, { clientMessageId, ...checks }),
       );
       // Backend may use `id` or `_id` — handle both
       const realId =
@@ -1517,7 +1595,11 @@ export default function ConversationPage() {
         status: res.data.status,
       });
     } catch (err) {
-      if (!handleWindowClosed(err, tempId, text)) {
+      if (handleNotSent(err)) {
+        discardOptimistic(tempId);
+        setMessage((m) => (m ? `${text}\n${m}` : text));
+        setReplyingTo(quotedMsg);
+      } else if (!handleWindowClosed(err, tempId, text)) {
         confirmOptimistic(tempId, { ...optimistic, status: "FAILED" });
       }
     } finally {
@@ -1577,7 +1659,9 @@ export default function ConversationPage() {
       sendingRef.current = false;
       return;
     }
+    const lastSeen = draftSeenRef.current;
     setPendingFiles([]);
+    setPendingCaptions([]);
     handleTypingStop();
     setSending(true);
 
@@ -1628,20 +1712,37 @@ export default function ConversationPage() {
       return { textTempId, textMsg, mediaTempId, mediaMsg, file };
     });
 
+    // Stopped before this file went out: it and the rest come back, with
+    // their captions (a caption already sent doesn't).
+    const bringBack = (from: number, captionSent: boolean) => {
+      for (const p of pairs.slice(from)) {
+        if (p.textTempId && !(captionSent && p === pairs[from])) discardOptimistic(p.textTempId);
+        discardOptimistic(p.mediaTempId);
+      }
+      setPendingCaptions(captions.slice(from, files.length).map((c, i) => (i === 0 && captionSent ? "" : c ?? "")));
+      setPendingFiles((now) => [...files.slice(from), ...now]);
+    };
+
     // Send each pair sequentially: TEXT first, then media
-    for (const { textTempId, textMsg, mediaTempId, mediaMsg, file } of pairs) {
+    for (const [i, { textTempId, textMsg, mediaTempId, mediaMsg, file }] of pairs.entries()) {
+      let captionSent = false;
       // 1. Send caption text first (if present)
       if (textTempId && textMsg) {
         try {
           const clientMessageId = crypto.randomUUID();
-          const res = await guardedSend((confirmOtherOwner) =>
-            apiSendMessage(id, textMsg.content, undefined, "TEXT", undefined, { clientMessageId, confirmOtherOwner }),
+          const res = await guardedSend(lastSeen, (checks) =>
+            apiSendMessage(id, textMsg.content, undefined, "TEXT", undefined, { clientMessageId, ...checks }),
           );
+          captionSent = true;
           const realId =
             ((res.data as Record<string, unknown>)._id as string) ??
             String((res.data as Record<string, unknown>).id);
           confirmOptimistic(textTempId, { ...textMsg, _id: realId, id: res.data.id ?? realId, createdAt: res.data.createdAt ?? textMsg.createdAt, status: res.data.status });
         } catch (err) {
+          if (handleNotSent(err)) {
+            bringBack(i, false);
+            break;
+          }
           if (!handleWindowClosed(err, textTempId, textMsg.content)) {
             confirmOptimistic(textTempId, { ...textMsg, status: "FAILED" });
           }
@@ -1652,14 +1753,18 @@ export default function ConversationPage() {
       try {
         const { url, messageType } = await apiUploadMedia(file);
         const clientMessageId = crypto.randomUUID();
-        const res = await guardedSend((confirmOtherOwner) =>
-          apiSendMessage(id, "", url, messageType, undefined, { clientMessageId, confirmOtherOwner }),
+        const res = await guardedSend(lastSeen, (checks) =>
+          apiSendMessage(id, "", url, messageType, undefined, { clientMessageId, ...checks }),
         );
         const realId =
           ((res.data as Record<string, unknown>)._id as string) ??
           String((res.data as Record<string, unknown>).id);
         confirmOptimistic(mediaTempId, { ...mediaMsg, _id: realId, id: res.data.id ?? realId, createdAt: res.data.createdAt ?? mediaMsg.createdAt, content: url, mediaUrl: url, messageType, status: res.data.status });
       } catch (err) {
+        if (handleNotSent(err)) {
+          bringBack(i, captionSent);
+          break;
+        }
         if (!handleWindowClosed(err, mediaTempId)) {
           confirmOptimistic(mediaTempId, { ...mediaMsg, status: "FAILED" });
         }
@@ -1690,6 +1795,9 @@ export default function ConversationPage() {
     return () => clearInterval(t);
   }, []);
   const windowClosed = conversation ? isWindowClosed(conversation.lastCustomerMessageAt, nowTick) : false;
+  // Changes when the patient taps or asks for an agent, or the team answers.
+  const live = conversation as InboxConversation | null;
+  const journeyVersion = [live?.lastTapAt, live?.handedOffAt, live?.awaitingReplySince, live?.lastAgentReplyAt].join("|");
 
   const savedReplySlash = slashQuery(message);
   const showSavedReplies =
@@ -1741,7 +1849,7 @@ export default function ConversationPage() {
 
       {/* Header. Above the banner and messages (z-10): its Status / Follow up /
           Assignee menus open downwards over them. */}
-      <div className="relative z-30 flex items-center gap-3 px-5 py-3 bg-white border-b border-gray-100 shrink-0">
+      <div className="relative z-30 flex items-center gap-1.5 px-3 sm:gap-3 sm:px-5 py-3 bg-white border-b border-gray-100 shrink-0">
         <button
           type="button"
           onClick={() => router.push("/chats")}
@@ -1755,7 +1863,7 @@ export default function ConversationPage() {
           title="Contact info"
           className="flex-1 min-w-0 flex items-center gap-3 text-left rounded-xl -ml-1 pl-1 py-0.5 hover:bg-gray-50 transition-colors cursor-pointer"
         >
-          <span className="w-10 h-10 rounded-full bg-brand-100 flex items-center justify-center text-brand-fg font-bold text-[13px] shrink-0">
+          <span className="hidden sm:flex w-10 h-10 rounded-full bg-brand-100 items-center justify-center text-brand-fg font-bold text-[13px] shrink-0">
             {initials}
           </span>
           <span className="flex-1 min-w-0">
@@ -1809,12 +1917,16 @@ export default function ConversationPage() {
       {/* Opted out of marketing: replying is fine, offers / campaign templates aren't */}
       <OptOutBanner conversationId={id} state={optOut} />
 
+      {/* The campaign, taps and answers that led here, and when they asked for an agent. */}
+      {conversation && <JourneyBar key={id} conversationId={id} version={journeyVersion} now={nowTick} />}
+
       {/* File preview panel — replaces messages + input when files are queued */}
       {pendingFiles.length > 0 && (
         <MediaPreviewPanel
           files={pendingFiles}
+          initialCaptions={pendingCaptions}
           onSend={handleSendPending}
-          onClose={() => setPendingFiles([])}
+          onClose={() => { setPendingFiles([]); setPendingCaptions([]); }}
           onAddMore={(f) => setPendingFiles((prev) => [...prev, ...f])}
           onRemove={(i) =>
             setPendingFiles((prev) => prev.filter((_, idx) => idx !== i))
@@ -2247,6 +2359,19 @@ export default function ConversationPage() {
             </div>
           )}
 
+          {/* Whose chat this is, when writing here isn't simply theirs */}
+          {(ownerHasIt || takesOver) && owner && (
+            <div className={`flex items-center gap-2 mx-4 mt-3 rounded-lg px-3 py-2 text-[12.5px] ${ownerHasIt ? "bg-gray-100 text-gray-700" : "bg-amber-50 text-amber-800"}`}>
+              <UserRound className="w-3.5 h-3.5 shrink-0" />
+              <p>
+                <span className="font-semibold">{personName(owner)}</span>
+                {ownerHasIt
+                  ? " is online and has this chat. Ask them to hand it over, or ask a supervisor."
+                  : " is offline. Your reply takes this chat over."}
+              </p>
+            </div>
+          )}
+
           {/* 24h window closed notice */}
           {windowClosed && (
             <div className="flex items-center gap-2 px-4 pt-3 pb-1">
@@ -2271,7 +2396,7 @@ export default function ConversationPage() {
               accept="image/*,video/mp4,video/3gpp,audio/*,.pdf,.doc,.docx,.xls,.xlsx"
               onChange={handleFileSelect}
             />
-            <div className={`relative flex-1 flex items-end gap-1 min-h-11 rounded-xl px-1.5 py-[7px] border transition-colors ${
+            <div className={`relative flex-1 min-w-0 flex items-end gap-1 min-h-11 rounded-xl px-1.5 py-[7px] border transition-colors ${
               windowClosed
                 ? "bg-gray-100 border-gray-200 opacity-60 cursor-not-allowed"
                 : "bg-gray-50 border-gray-200"
@@ -2343,7 +2468,7 @@ export default function ConversationPage() {
                       textareaRef.current.style.height = "auto";
                   }
                 }}
-                placeholder={windowClosed ? "Messaging disabled — 24h window closed" : "Type a message..."}
+                placeholder={windowClosed ? "Messaging disabled — 24h window closed" : conversation && !owner && canOwn ? "Reply, and this chat becomes yours" : "Type a message..."}
                 className="bidi flex-1 min-w-0 px-1 text-[14px] text-gray-700 placeholder:text-gray-400 outline-none bg-transparent resize-none overflow-hidden leading-5 py-1 max-h-40 disabled:cursor-not-allowed"
               />
 
@@ -2437,7 +2562,7 @@ export default function ConversationPage() {
             <button
               type="button"
               onClick={handleSend}
-              disabled={!message.trim() || sending || windowClosed}
+              disabled={!message.trim() || sending || windowClosed || ownerHasIt}
               className="flex items-center justify-center gap-2 h-11 bg-brand hover:bg-[#2f5840] disabled:opacity-50 disabled:cursor-not-allowed text-white text-[13px] font-semibold px-4 rounded-xl transition-colors cursor-pointer shrink-0"
             >
               Send
@@ -2457,6 +2582,8 @@ export default function ConversationPage() {
           onSent={() => setTemplatePickerOpen(false)}
           beforeSend={confirmOwnership}
           guardedSend={guardedSend}
+          newestMessageId={newestMessageId}
+          onNotSent={handleNotSent}
           optOut={optOut}
         />
       )}
@@ -2470,6 +2597,8 @@ export default function ConversationPage() {
           onSent={() => setReengagementOpen(false)}
           beforeSend={confirmOwnership}
           guardedSend={guardedSend}
+          newestMessageId={newestMessageId}
+          onNotSent={handleNotSent}
           optOut={optOut}
         />
       )}
@@ -2478,7 +2607,7 @@ export default function ConversationPage() {
           <div role="alertdialog" aria-modal="true" className="bg-white rounded-2xl shadow-2xl w-[400px] max-w-full p-6" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-[15px] font-bold text-gray-900 mb-1.5">This chat is assigned to {ownerPrompt}</h3>
             <p className="text-[13px] text-gray-500 mb-5">
-              {ownerPrompt} is handling this customer. Your reply will go out in their chat, and they&apos;ll see it. You won&apos;t be asked again for this chat.
+              {ownerPrompt}{" "}is handling this customer. Your reply will go out in their chat, and they&apos;ll see it. You won&apos;t be asked again for this chat.
             </p>
             <div className="flex justify-end gap-2">
               <button type="button" autoFocus onClick={() => answerOwnerPrompt(false)} className="px-4 py-2 rounded-xl text-[13px] font-medium text-gray-600 hover:bg-gray-50 cursor-pointer">

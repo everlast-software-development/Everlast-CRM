@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2, X } from "lucide-react";
-import type { AssignableUser, FlowInputType, FlowMediaType, FlowNames, FlowNodeData, FlowNodeType, FlowOption, Template } from "@/types";
+import type { FlowInputType, FlowMediaType, FlowNames, FlowNodeData, FlowNodeType, FlowOption, Template } from "@/types";
 import { BUILT_IN_VARIABLES, FLOW_LIMITS, STEP_META, VARIABLE_RE, carouselSnapshot, templateStartButtons, uid } from "@/lib/flows";
 import { CardsEditor } from "./CardsEditor";
 import { FormatTextarea } from "./FormatTextarea";
@@ -136,14 +136,13 @@ export interface StepEditorProps {
   onChange: (update: (prev: FlowNodeData) => FlowNodeData) => void;
   onDelete: () => void;
   templates: Template[];
-  agents: AssignableUser[];
   variables: string[];
   readOnly?: boolean;
   /** Names for a saved template or agent missing from the lists above. */
   names?: FlowNames;
 }
 
-export function StepEditor({ type, data, problems, onChange, onDelete, templates, agents, variables, readOnly, names }: StepEditorProps) {
+export function StepEditor({ type, data, problems, onChange, onDelete, templates, variables, readOnly, names }: StepEditorProps) {
   const meta = STEP_META[type];
   // Always merged into the step's latest data (see FlowBuilder.updateData).
   const set = (patch: Partial<FlowNodeData>) => onChange((prev) => ({ ...prev, ...patch }));
@@ -517,17 +516,9 @@ export function StepEditor({ type, data, problems, onChange, onDelete, templates
 
         {type === "assign" && (
           <>
-            <Field label="Assign to">
-              <select
-                className={inputCls}
-                value={data.agentId ?? ""}
-                onChange={(e) => set({ agentId: e.target.value ? Number(e.target.value) : null })}
-              >
-                <option value="">The team (leave in the Unassigned queue)</option>
-                {missingOption(data.agentId, agents, names?.users)}
-                {agents.map((a) => <option key={a.id} value={a.id}>{a.name || a.username}</option>)}
-              </select>
-            </Field>
+            <p className="text-[12px] text-gray-600 bg-brand-100 rounded-lg px-3 py-2">
+              The patient goes to Waiting in the inbox. The first agent to reply takes the chat.
+            </p>
             <Field label="Message before handing over (optional)">
               <FormatTextarea
                 rows={3}

@@ -301,8 +301,8 @@ function DashboardShell({ children }: { children: ReactNode }) {
   ].filter((i) => can(i.perm));
   const navAfterContacts = [
     { href: "/campaigns",        icon: Megaphone,       label: "Campaigns",    enabled: true, perm: "campaign:read" as const, badge: canApprove && pendingApprovals > 0 ? pendingApprovals : undefined },
-    // What happens after a campaign's buttons are tapped. Supervisors and
-    // directors see the responses only (the page hides the builder).
+    // What happens after a campaign's buttons are tapped. Directors see the
+    // responses only (the page hides the builder).
     { href: "/campaigns/flows",  icon: Workflow,        label: "Flows",        enabled: true, perm: "campaign:read" as const },
     // The in-app guide. Everyone gets it; its pages follow the reader's permissions.
     { href: "/docs",             icon: BookMarked,      label: "Documentation", enabled: true, perm: null },
@@ -324,7 +324,7 @@ function DashboardShell({ children }: { children: ReactNode }) {
     { href: "/media-library", icon: Images,      label: "Media Library", perm: "media:write" as const },
     // Messages the CRM sends by itself (the appointment reminder): admins.
     { href: "/automations",   icon: BellRing,    label: "Automated messages", perm: "settings:write" as const },
-    { href: "/number-health", icon: ShieldCheck, label: "Number Health", perm: "stats:read" as const },
+    { href: "/number-health", icon: ShieldCheck, label: "Number Health", perm: "number:health" as const },
     // What WhatsApp is costing per line this month: admins and directors.
     { href: "/spending",     icon: Wallet,      label: "Spending",      perm: "stats:spend" as const },
     { href: recentErrors > 0 ? "/audit?tab=errors" : "/audit", icon: ClipboardList, label: "Audit Log", perm: "audit:read" as const, badge: recentErrors > 0 ? recentErrors : undefined },

@@ -28,10 +28,11 @@ const nameOf = (u: { name?: string | null; username: string }) => u.name || u.us
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "Handed over 3 chats to Sara" / "… back to the queue" / "Nothing to hand over". */
+/** "Handed over 3 chats to Sara" / "3 chats have no agent now" / "There were no open chats…". */
 export function handOverSummary(r: Pick<HandOverResult, "chats" | "to"> | null | undefined): string {
   if (!r || !r.chats) return "There were no open chats to hand over";
-  return `Handed over ${plural(r.chats, "chat", "chats")} ${r.to ? `to ${nameOf(r.to)}` : "back to the queue"}`;
+  const chats = plural(r.chats, "chat", "chats");
+  return r.to ? `Handed over ${chats} to ${nameOf(r.to)}` : `${chats} ${r.chats === 1 ? "has" : "have"} no agent now`;
 }
 
 export function HandOverDialog({
@@ -96,8 +97,8 @@ export function HandOverDialog({
               <Inbox className="w-3.5 h-3.5" />
             </span>
             <span className="flex-1 min-w-0">
-              Back to the queue
-              <span className="block text-[11px] font-normal text-gray-400">Their chats become unassigned</span>
+              No one for now
+              <span className="block text-[11px] font-normal text-gray-400">Patients still waiting go to Waiting; the first agent to reply takes each chat</span>
             </span>
           </label>
           {people === null ? (

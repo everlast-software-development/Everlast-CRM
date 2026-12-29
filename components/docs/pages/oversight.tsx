@@ -10,7 +10,7 @@ const supervision: DocPage = {
   group: GROUP,
   icon: Eye,
   description: "Who's waiting, what every agent is doing, every chat",
-  keywords: "supervision kpi waiting sla response time agent board gone cold dropped halfway asked for an agent just browsed clicked buttons hand over",
+  keywords: "supervision kpi waiting sla response time agent board not resolved browsing dropped halfway asked for an agent journey hand over",
   visible: (ctx) => ctx.can("team:supervise"),
   body: (ctx) => (
     <>
@@ -24,34 +24,37 @@ const supervision: DocPage = {
       <Table
         head={["Card", "Shows"]}
         rows={[
-          ["Waiting for reply", "Patients waiting now, how many over 30 minutes, and the longest wait"],
-          ["Dropped halfway", "Flow runs left idle for over an hour without finishing (today)"],
+          ["Waiting", "Patients who need a reply and have no agent, or whose agent is offline: how many over 30 minutes, and the longest wait"],
+          ["Waiting for their agent", "Patients waiting in a chat an online agent has"],
+          ["Not resolved", "Answered and quiet, but the chat is still open with an agent"],
+          ["Browsing", "Patients who only tapped campaign buttons, and how many dropped halfway through a flow today"],
           ["Follow-ups due", "Follow-ups due now or overdue"],
-          ["Avg first response", "Today's average first reply, in red when it reaches the target"],
+          ["Answered today", "Patients the team replied to today, the average first reply, and how many are still unanswered"],
         ]}
       />
       <Callout tone="note" title="The response target">
-        The target is <b>30 minutes of working time</b>. Quiet hours (21:00–09:00 by default) don&apos;t count. &ldquo;Gone cold&rdquo;
-        means a patient has waited over 24 hours.
+        The target is <b>30 minutes of working time</b>. Quiet hours (21:00–09:00 by default) don&apos;t count.
       </Callout>
       <H>The team board</H>
       <P>
-        One card per agent with presence (Online, On break, Offline), waiting chats and replies, plus <b>Everyone</b> and{" "}
-        <b>Unassigned</b>. Click a card to filter the chat list to that person; click again to clear the filter.
+        One card per agent with presence (Online, On break, Offline), open chats, patients waiting on them, <b>To resolve</b> (answered
+        but not resolved) and today’s replies. Click a card to see that person’s chats; click <b>Everyone</b> to go back. Admins see their
+        own card too, with no chats on it: admins reply without taking a chat.
       </P>
       <P>
-        To move someone&apos;s open chats to a colleague or back to the queue, use <Ui>Hand over …&apos;s chats…</Ui> on their
+        To move someone&apos;s open chats to a colleague, or leave them with no agent, use <Ui>Hand over …&apos;s chats…</Ui> on their
         card. You can&apos;t hand over your own work this way (use your status menu), and supervisors
         can&apos;t hand over an admin&apos;s.
       </P>
       <H>The chat list and detail</H>
       <Bullets
         items={[
-          <>Tabs: <Ui>Waiting</Ui>, <Ui>Unread</Ui>, <Ui>Gone cold</Ui>, <Ui>Asked for an agent</Ui>, <Ui>Just browsed</Ui>, <Ui>Dropped halfway</Ui>, <Ui>Follow up</Ui>, <Ui>All chats</Ui>. One row per patient, with &ldquo;Also on &lt;line&gt;&rdquo; when they wrote to several lines.</>,
-          <><Ui>Asked for an agent</Ui>: tapped a button like &ldquo;Contact us&rdquo;, or a flow handed them to the team. <Ui>Just browsed</Ui>:
-            tapped buttons, never asked for an agent, and nobody on the team wrote to them. Both look at the patient&apos;s latest visit
-            (since the last campaign they got).</>,
-          <>Click a row for the detail: latest messages, response timeline, flow progress, notes and history, with{" "}
+          <>Tabs: <Ui>Waiting</Ui>, <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. One
+            row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
+          <>Filters under the tabs narrow <Ui>Waiting</Ui> (asked for an agent, new, came back, how long they’ve waited, campaign, closing
+            soon) and <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
+          <>Click a row for the detail: <b>Patient journey</b> (the campaign, each button they tapped with its time, when they asked for an
+            agent, and who answered), latest messages, response timeline, flow progress, notes and history, with{" "}
             <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,
           <>To reassign a chat or add a note, it must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,
           <>Filters, the open chat and the selected agent are kept in the address, so you can bookmark or share a view.</>,
@@ -95,7 +98,7 @@ const reports: DocPage = {
   description: "Overview, team, chats, campaigns and transcripts",
   keywords: "report pdf csv excel export transcripts team performance period",
   visible: (ctx) => ctx.can("team:supervise"),
-  body: () => (
+  body: (ctx) => (
     <>
       <Lead>
         Click <Ui>Report</Ui> on Supervision. Pick a report, a period (up to <b>92 days</b>) and a line. Times are clinic time (Dubai).
@@ -107,7 +110,7 @@ const reports: DocPage = {
           ["Overview", "PDF", "Chats, response times, team and campaigns, plus any transcripts you choose"],
           ["Team performance", "PDF, CSV", "Per person: response-time bands, % within target, late replies, follow-ups set and cancelled, daily trend, busiest hours"],
           ["Chats", "PDF, Excel", "One row per chat with a message in the period, with its follow-up if one is set"],
-          ["Campaigns", "PDF, CSV", "Campaigns started in the period, with opt-outs up to 7 days after sending"],
+          ...(ctx.can("campaign:read") ? [["Campaigns", "PDF, CSV", "Campaigns started in the period, with opt-outs up to 7 days after sending"]] : []),
           ["Transcripts", "PDF", "Full conversations you tick (up to 100 chats, 300 messages each)"],
         ]}
       />
@@ -200,7 +203,7 @@ const health: DocPage = {
   icon: Activity,
   description: "Quality rating, status and messaging limit from Meta",
   keywords: "number health quality rating green yellow red tier messaging limit flagged restricted banned",
-  visible: (ctx) => ctx.can("stats:read"),
+  visible: (ctx) => ctx.can("number:health"),
   body: () => (
     <>
       <Lead>Number Health shows what Meta thinks of the current line. Check it before a big campaign.</Lead>

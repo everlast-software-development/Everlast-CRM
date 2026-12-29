@@ -11,39 +11,47 @@ import { AnnotatedShot, type Note, type T } from "../guideKit";
 
 const INBOX_NOTES: Note[] = [
   {
-    x: 16, y: 66, lx: 16.5, ly: 88,
-    label: { en: "Conversations appear here", ar: "تظهر المحادثات هنا" },
+    x: 14.5, y: 18.2, lx: 33, ly: 3.2,
+    label: { en: "Four lists", ar: "أربع قوائم" },
     more: {
-      en: "Every patient who messaged this line, newest first. A green number means unread messages.",
-      ar: "كل مريض راسل هذا الرقم، الأحدث أولاً. الرقم الأخضر يعني رسائل غير مقروءة.",
+      en: "Waiting: patients who need a reply and have no agent, or whose agent is offline. My chats: yours. Browsing: patients who only tapped buttons. Follow-ups: the ones you set a date for.",
+      ar: "Waiting: مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل. My chats: محادثاتك. Browsing: مرضى ضغطوا على الأزرار فقط. Follow-ups: من حددت لهم موعد متابعة.",
     },
   },
   {
-    x: 13, y: 18.5, lx: 33, ly: 3.2,
-    label: { en: "Mine · Unassigned", ar: "Mine · Unassigned" },
+    x: 16, y: 67.5, lx: 16.5, ly: 80,
+    label: { en: "Longest wait first", ar: "الأطول انتظاراً أولاً" },
     more: {
-      en: "Mine shows your chats. New patients are given to you here automatically, with an alert and a chime. Unassigned holds patients who wrote while nobody was online.",
-      ar: "تبويب Mine يعرض محادثاتك، وتصلك فيه المحادثات الجديدة تلقائياً مع تنبيه وصوت. تبويب Unassigned يعرض مرضى كتبوا ولم يكن أحد متصلاً.",
+      en: "Answer from the top. Each row says why they're here (asked for an agent, new, came back) and how long they've waited. A green number means unread messages.",
+      ar: "ابدأ من الأعلى. يوضح كل سطر سبب وجود المريض (طلب موظفاً، جديد، عاد من جديد) ومدة انتظاره. الرقم الأخضر يعني رسائل غير مقروءة.",
     },
   },
   {
-    x: 37, y: 57.5, lx: 41, ly: 68,
+    x: 55, y: 43.8, lx: 55, ly: 54,
+    label: { en: "What they did first", ar: "ماذا فعل المريض أولاً" },
+    more: {
+      en: "For patients who came from a campaign: every button they tapped, with its time, and when they asked for an agent. It folds to one line after you reply; click it to open it again.",
+      ar: "للمرضى القادمين من حملة: كل زر ضغطوا عليه ووقته، ومتى طلبوا موظفاً. يُطوى في سطر واحد بعد ردك، واضغط عليه لفتحه من جديد.",
+    },
+  },
+  {
+    x: 41.8, y: 78, lx: 57, ly: 76.5,
     label: { en: "Patient's messages", ar: "رسائل المريض" },
     more: {
-      en: "The patient's messages are here, on the left, in white.",
-      ar: "رسائل المريض تظهر هنا على اليسار باللون الأبيض.",
+      en: "The patient's messages and taps are here, on the left, in white.",
+      ar: "رسائل المريض وضغطاته تظهر هنا على اليسار باللون الأبيض.",
     },
   },
   {
-    x: 85, y: 52.5, lx: 82, ly: 64,
-    label: { en: "Your replies", ar: "ردودك" },
+    x: 78.3, y: 73, lx: 64, ly: 65,
+    label: { en: "The app's answers", ar: "ردود التطبيق" },
     more: {
-      en: "Your team's replies are on the right, in green, with the sender's name above.",
-      ar: "ردود الفريق تظهر على اليمين باللون الأخضر، واسم المرسل فوقها.",
+      en: "Automatic answers are blue and marked Automation. Your team's replies are green, with the sender's name above.",
+      ar: "الردود الآلية باللون الأزرق وعليها كلمة Automation. ردود الفريق باللون الأخضر واسم المرسل فوقها.",
     },
   },
   {
-    x: 52, y: 95.5, lx: 52, ly: 84,
+    x: 50, y: 94.8, lx: 53, ly: 87,
     label: { en: "Type your reply here", ar: "اكتب ردك هنا" },
     more: {
       en: "Write your message, then press Send or Enter. Shift + Enter starts a new line.",
@@ -51,7 +59,7 @@ const INBOX_NOTES: Note[] = [
     },
   },
   {
-    x: 41, y: 9.5, lx: 52, ly: 14,
+    x: 49.8, y: 9.6, lx: 60, ly: 8.5,
     label: { en: "Patient details", ar: "بيانات المريض" },
     more: {
       en: "Click the patient's name to see their details, notes and earlier chats.",
@@ -59,11 +67,19 @@ const INBOX_NOTES: Note[] = [
     },
   },
   {
-    x: 92, y: 9.5, lx: 80, ly: 19,
+    x: 83.9, y: 11.2, lx: 78, ly: 20,
     label: { en: "Who owns the chat", ar: "صاحب المحادثة" },
     more: {
-      en: "The person this chat belongs to. Each new chat goes to one agent, so two people don't answer the same patient. Reply to an unassigned chat and it becomes yours.",
-      ar: "الموظف المسؤول عن المحادثة. كل محادثة جديدة تذهب لموظف واحد، حتى لا يرد شخصان على نفس المريض. إذا رددت على محادثة غير مُسندة تصبح محادثتك.",
+      en: "The agent this chat belongs to, or No agent. The first message you send makes the chat yours.",
+      ar: "الموظف المسؤول عن المحادثة، أو No agent. أول رسالة ترسلها تجعل المحادثة لك.",
+    },
+  },
+  {
+    x: 92, y: 11.2, lx: 89, ly: 29,
+    label: { en: "Finished? Resolve", ar: "انتهيت؟ Resolve" },
+    more: {
+      en: "The chat leaves your list. If the patient writes again, it comes back to Waiting.",
+      ar: "تخرج المحادثة من قائمتك. وإذا كتب المريض من جديد تعود إلى Waiting.",
     },
   },
   {
@@ -78,7 +94,7 @@ const INBOX_NOTES: Note[] = [
 
 const SAVED_NOTES: Note[] = [
   {
-    x: 50, y: 71, lx: 58, ly: 59,
+    x: 48, y: 62, lx: 58, ly: 53,
     label: { en: "Saved replies", ar: "الردود الجاهزة" },
     more: {
       en: "Type / in the message box to see them. Use ↑ ↓ to choose and Enter to insert, or keep typing to search.",
@@ -86,7 +102,7 @@ const SAVED_NOTES: Note[] = [
     },
   },
   {
-    x: 81, y: 96, lx: 92, ly: 82,
+    x: 81.2, y: 95, lx: 92, ly: 82,
     label: { en: "Or click here", ar: "أو اضغط هنا" },
     more: {
       en: "The same list, for when you don't remember a shortcut.",
@@ -97,7 +113,7 @@ const SAVED_NOTES: Note[] = [
 
 const CLOSED_NOTES: Note[] = [
   {
-    x: 12.5, y: 75.5, lx: 15, ly: 88,
+    x: 14.3, y: 79.4, lx: 15, ly: 88,
     label: { en: "Window closed", ar: "Window closed" },
     more: {
       en: "The patient's last message was more than 24 hours ago.",
@@ -113,7 +129,7 @@ const CLOSED_NOTES: Note[] = [
     },
   },
   {
-    x: 89, y: 96.5, lx: 82, ly: 80,
+    x: 88.6, y: 93.6, lx: 82, ly: 80,
     label: { en: "Send a Template", ar: "أرسل Template" },
     more: {
       en: "Pick an approved template to restart the chat. When the patient replies, you can write normally again.",
@@ -130,9 +146,12 @@ const TEXT = {
   screen: { en: "The screen", ar: "الشاشة" },
   answer: { en: "Answering a patient", ar: "الرد على مريض" },
   steps: [
-    { en: "Open Mine. New patients are given to you automatically, and an alert tells you. Unassigned holds patients who wrote while nobody was online.", ar: "افتح تبويب Mine. تصلك المحادثات الجديدة تلقائياً مع تنبيه. تبويب Unassigned يعرض مرضى كتبوا ولم يكن أحد متصلاً." },
-    { en: "Click a chat. Its messages open on the right.", ar: "اضغط على المحادثة، فتظهر رسائلها على اليمين." },
-    { en: "Type your reply and press Send. Replying to an unassigned chat makes it yours. If a colleague took it a moment before you, you're asked before your message goes out.", ar: "اكتب ردك واضغط Send. عندما ترد على محادثة غير مُسندة تصبح محادثتك. وإذا أخذها زميل قبلك بلحظة، يسألك التطبيق قبل إرسال رسالتك." },
+    { en: "Open Waiting and take the chat at the top: that patient has waited the longest.", ar: "افتح Waiting وابدأ بالمحادثة الأولى: صاحبها هو الأطول انتظاراً." },
+    { en: "If they came from a campaign, read the bar at the top of the chat first. It shows every button they tapped and when they asked for an agent.", ar: "إذا جاء المريض من حملة، اقرأ أولاً الشريط أعلى المحادثة. يعرض كل زر ضغط عليه ومتى طلب موظفاً." },
+    { en: "Type your reply and press Send. The chat is now yours and moves to My chats. If a colleague replied a moment before you, yours isn't sent and stays in the box.", ar: "اكتب ردك واضغط Send. أصبحت المحادثة لك وانتقلت إلى My chats. وإذا رد زميل قبلك بلحظة، لا تُرسل رسالتك وتبقى في الخانة." },
+    { en: "Go on to the next patient. Keep as many chats open as you need: whoever writes back moves to Needs reply at the top of My chats.", ar: "انتقل إلى المريض التالي. افتح أي عدد من المحادثات: من يرد عليك ينتقل إلى Needs reply أعلى My chats." },
+    { en: "Finished with a patient? Press Resolve in the chat. For several at once, tick them in My chats and press Resolve at the bottom. If one writes again, the chat comes back to Waiting.", ar: "انتهيت مع مريض؟ اضغط Resolve في المحادثة. ولإنهاء عدة محادثات معاً، ضع علامة عليها في My chats واضغط Resolve في الأسفل. وإذا كتب المريض من جديد تعود المحادثة إلى Waiting." },
+    { en: "Nobody waiting? Open Browsing and write to patients who were looking at something you can help with.", ar: "لا أحد ينتظر؟ افتح Browsing وراسل المرضى الذين كانوا يتصفحون شيئاً يمكنك مساعدتهم فيه." },
   ],
   waiting: {
     en: "The timer under a chat shows how long the patient has been waiting for a reply: grey, then amber after 15 minutes, red after 30.",

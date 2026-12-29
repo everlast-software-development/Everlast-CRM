@@ -1,52 +1,25 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { LogOut, Clock, Hourglass, CalendarClock, MessageSquarePlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, LogOut, MessageSquarePlus } from "lucide-react";
 import { NewChatDialog } from "@/components/NewChatDialog";
 import { useConversations } from "@/hooks/useConversations";
 import { disconnectSocket, getSocket } from "@/lib/socket";
-import { apiGetConversationCounts, apiLogout } from "@/lib/api";
+import { apiGetChatFilterOptions, apiGetConversationCounts, apiLogout, apiResolveConversations } from "@/lib/api";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
-import { PageSpinner } from "@/components/ui/spinner";
+import { PageSpinner, Spinner } from "@/components/ui/spinner";
+import { useToast } from "@/components/ui/toast";
 import { homePathFor } from "@/lib/permissions";
 import { ConversationsContext } from "@/components/ConversationsContext";
-import type { ConversationCounts, ConversationView } from "@/types";
-import { isWindowClosed } from "@/lib/messagingWindow";
-import { OUTCOME_CHIP, OUTCOME_LABEL, OVERDUE_CHIP, activeOutcome, fmtElapsed, fmtWhen, isOverdue, waitTone, type InboxConversation } from "@/lib/chatOutcome";
+import { ChatFilterBar, useChatFilterOptions } from "@/components/inbox/ChatFilterBar";
+import { ChatRow } from "@/components/inbox/ChatRow";
+import type { ChatFilters, Conversation, ConversationCounts, ConversationView } from "@/types";
+import type { InboxConversation } from "@/lib/chatOutcome";
 
-function getId(c: import("@/types").Conversation): string {
-  const raw = c.id ?? c._id;
-  return raw != null ? String(raw) : "";
-}
-
-function getCustomer(c: import("@/types").Conversation) {
-  return c.customer ?? null;
-}
-
-function getInitials(name: string | undefined | null): string {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-function formatTime(iso: string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const diffMs = now.getTime() - d.getTime();
-  const diffDays = Math.floor(diffMs / 86400000);
-  if (diffDays === 0)
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return d.toLocaleDateString([], { weekday: "short" });
-  return d.toLocaleDateString([], { month: "short", day: "numeric" });
-}
+const getId = (c: Conversation) => String(c.id ?? c._id);
 
 function LogoutDrawer({ open, onConfirm, onCancel }: { open: boolean; onConfirm: () => void; onCancel: () => void }) {
   return (
@@ -99,37 +72,39 @@ function LogoutDrawer({ open, onConfirm, onCancel }: { open: boolean; onConfirm:
   );
 }
 
-const FILTERS = ["All", "Unread", "Window closed"];
-
 // Chat list width (desktop): draggable, at most 30% of the window.
 const LIST_DEFAULT_WIDTH = 370;
 const LIST_MIN_WIDTH = 260;
 const LIST_MAX_FRACTION = 0.3;
 const LIST_WIDTH_KEY = "inbox.listWidth";
 
-// Server-side views: who owns the chat, and whether it answers a campaign.
-// The pills below them (FILTERS) only narrow the page already loaded; these go
-// to the server, so an unassigned chat on page 3 still shows up.
-// Follow-ups' badge counts only the ones due now (red): the rest can wait.
-const VIEWS: { value: ConversationView; label: string; count?: keyof ConversationCounts }[] = [
-  { value: "all", label: "All" },
-  { value: "mine", label: "Mine", count: "mine" },
-  { value: "unassigned", label: "Unassigned", count: "unassigned" },
-  // Patients still waiting for a person, longest wait first.
-  { value: "waiting", label: "Waiting", count: "waiting" },
-  { value: "campaign_replies", label: "Campaign replies", count: "campaign_replies" },
-  { value: "follow_ups", label: "Follow-ups", count: "follow_ups_due" },
-  // Closed chats; a patient writing again reopens one.
-  { value: "resolved", label: "Resolved" },
-];
+// The tabs. Which chat belongs where is decided on the server (the API's
+// utils/chatPlaces.js), the same for everyone and for the Supervision page.
+// Admins never own chats, so they get every chat instead of "My chats".
+type Tab = { value: ConversationView; label: string; hint: string };
+const WAITING: Tab = { value: "waiting", label: "Waiting", hint: "Patients who need a person and have nobody" };
+const MINE: Tab = { value: "mine", label: "My chats", hint: "Chats you replied in and haven't resolved" };
+const BROWSING: Tab = { value: "browsing", label: "Browsing", hint: "People only tapping buttons: you can offer them something" };
+const FOLLOW_UPS: Tab = { value: "follow_ups", label: "Follow-ups", hint: "Chats with a date to get back to them" };
+const ALL: Tab = { value: "all", label: "All", hint: "Every chat on this line, resolved ones too" };
+const TEAM_TABS = [WAITING, MINE, BROWSING, FOLLOW_UPS];
+const ADMIN_TABS = [WAITING, ALL, BROWSING, FOLLOW_UPS];
 
-const STATUS_CHIP: Record<string, string> = {
-  PENDING: "bg-amber-50 text-amber-600",
-  RESOLVED: "bg-gray-100 text-gray-500",
-};
+// Each tab's number, and how loud it is: patients waiting, and follow-ups due,
+// are work to do now; people browsing are only counted.
+function tabCount(view: ConversationView, counts: ConversationCounts | null): { n: number; tone: string; title: string } {
+  const n = { waiting: counts?.waiting, mine: counts?.mine_needs_reply, browsing: counts?.browsing, follow_ups: counts?.follow_ups_due, all: 0 }[view] ?? 0;
+  const s = n === 1 ? "" : "s";
+  if (view === "waiting") return { n, tone: "bg-amber-100 text-amber-700", title: `${n} patient${s} waiting` };
+  if (view === "mine") return { n, tone: "bg-brand-200 text-brand-fg", title: `${n} of your chats need${n === 1 ? "s" : ""} a reply` };
+  if (view === "follow_ups") return { n, tone: "bg-red-500 text-white", title: `${n} follow-up${s} due now` };
+  return { n, tone: "text-gray-400", title: `${n} browsing` };
+}
+
+const NO_FILTERS: ChatFilters = {};
 
 /**
- * Badge counts for the views. Refetched (coalesced to one request per burst)
+ * The numbers on the tabs. Refetched (coalesced to one request per burst)
  * on any event that can move a conversation between views.
  */
 function useConversationCounts(): ConversationCounts | null {
@@ -150,14 +125,14 @@ function useConversationCounts(): ConversationCounts | null {
     load();
     const socket = getSocket();
     const events = [
-      "conversation.updated", "conversation.assigned", "conversation.status_changed", "conversation.outcome",
-      "campaign.replied", "follow_up.due", "connect",
+      "conversation.updated", "conversation.created", "conversation.assigned", "conversation.status_changed", "conversation.outcome",
+      "follow_up.due", "connect",
     ];
     events.forEach((e) => socket.on(e, schedule));
-    // A follow-up falls due with no event of its own on this line's list; the
-    // reminder (follow_up.due) only comes every few minutes. Keep the red
-    // badge honest with a slow poll.
-    const poll = setInterval(schedule, 120_000);
+    // A follow-up falling due, or an agent going offline with patients waiting,
+    // has no event of its own on this line: keep the numbers honest with a
+    // slow poll.
+    const poll = setInterval(schedule, 60_000);
     return () => {
       cancelled = true;
       if (timer.current) clearTimeout(timer.current);
@@ -169,17 +144,37 @@ function useConversationCounts(): ConversationCounts | null {
   return counts;
 }
 
+function emptyText(view: ConversationView, searching: boolean, filtered: boolean): string {
+  if (searching) return "No chat matches that name or number";
+  if (filtered) return "No chat matches these filters";
+  if (view === "waiting") return "Nobody is waiting for a reply";
+  if (view === "mine") return "No chats of yours are open. Reply to a patient in Waiting and the chat becomes yours.";
+  if (view === "browsing") return "Nobody is browsing right now";
+  if (view === "follow_ups") return "No follow-ups. Set one with the Follow up button at the top of a chat.";
+  return "No conversations found";
+}
+
 export default function ChatsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [activeFilter, setActiveFilter] = useState("All");
-  const [view, setView] = useState<ConversationView>("all");
+  const toast = useToast();
+  // Agents start with whoever is waiting.
+  const [view, setView] = useState<ConversationView>("waiting");
+  const [filters, setFilters] = useState<{ waiting: ChatFilters; browsing: ChatFilters }>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
+  const [search, setSearch] = useState("");
+  // My chats: the ones ticked to resolve.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [resolving, setResolving] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   const activeId = pathname.startsWith("/chats/") ? pathname.split("/chats/")[1] : null;
-  const { conversations, loading, loadingMore, hasMore, loadMore, markRead, search, setSearch } =
-    useConversations({ view, pinnedId: activeId });
+  const searching = search.trim() !== "";
+  const filterPlace = !searching && (view === "waiting" || view === "browsing") ? view : null;
+  const viewFilters = filterPlace ? filters[filterPlace] : NO_FILTERS;
+  const { conversations, openChat, openChatMissing, loading, loadingMore, hasMore, loadMore, refresh, markRead } =
+    useConversations({ view, filters: viewFilters, search, openId: activeId });
   const counts = useConversationCounts();
+  const filterOptions = useChatFilterOptions(filterPlace, apiGetChatFilterOptions);
   // Drives the rows' waiting timers and overdue follow-ups.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -201,10 +196,53 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
   // Memoised: this object was previously rebuilt inline on every render, so every
   // consumer of the context re-rendered with it.
   const conversationsCtx = useMemo(
-    () => ({ conversations, loading, markRead }),
-    [conversations, loading, markRead],
+    () => ({ openChat, openChatMissing, markRead }),
+    [openChat, openChatMissing, markRead],
   );
 
+  function openTab(next: ConversationView) {
+    setView(next);
+    setSearch("");
+    setTicked(new Set());
+  }
+
+  // My chats: the patient is waiting for my reply, then those who are quiet.
+  const myChats = view === "mine" && !searching;
+  const needsReply = (c: Conversation) => !!(c as InboxConversation).awaitingReplySince;
+  const groups = myChats
+    ? [
+        { title: "Needs reply", total: counts?.mine_needs_reply ?? 0, chats: conversations.filter(needsReply) },
+        { title: "Patient quiet", total: counts ? counts.mine - counts.mine_needs_reply : 0, chats: conversations.filter((c) => !needsReply(c)) },
+      ].filter((g) => g.chats.length > 0)
+    : [{ title: null, total: 0, chats: conversations }];
+  const toResolve = myChats ? conversations.filter((c) => ticked.has(getId(c))) : [];
+
+  const tick = (chats: Conversation[], on: boolean) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      for (const c of chats) if (on) next.add(getId(c)); else next.delete(getId(c));
+      return next;
+    });
+
+  async function resolveTicked() {
+    setResolving(true);
+    try {
+      const { data } = await apiResolveConversations(
+        toResolve.map((c) => ({ id: Number(getId(c)), lastCustomerMessageAt: c.lastCustomerMessageAt ?? null })),
+      );
+      const done = data.resolved.length;
+      const kept = data.wroteAgain.length;
+      if (done) toast.success(`${done} chat${done === 1 ? "" : "s"} resolved. A chat reopens if the patient writes again.`);
+      if (kept) toast.info(`${kept} patient${kept === 1 ? "" : "s"} just wrote again, so ${kept === 1 ? "that chat stays" : "those chats stay"} open.`);
+      if (data.notYours.length) toast.info(`${data.notYours.length} chat${data.notYours.length === 1 ? " is" : "s are"} a colleague's now, so left as is.`);
+      setTicked(new Set());
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't resolve the chats");
+    } finally {
+      setResolving(false);
+    }
+  }
 
   async function handleLogout() {
     document.cookie = "logged_in=; path=/; max-age=0";
@@ -278,28 +316,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
     applyWidth(LIST_DEFAULT_WIDTH);
   }, [applyWidth]);
 
-  // Chats with something unread, not messages — like WhatsApp (and the
-  // sidebar badge). The open chat counts as read.
-  const unreadChats = conversations.filter(
-    (c) => String(c.id ?? c._id) !== activeId && c.unreadCount > 0,
-  ).length;
-
-  // Search itself is server-side (see useConversations) since the sidebar
-  // only ever holds a page of conversations at a time — filtering a name/phone
-  // match here would miss anyone outside the currently-loaded page. These tabs
-  // just narrow whatever page(s) are already loaded. Ordering (unread pinned
-  // above read, newest-first within each group) is guaranteed by the hook
-  // itself at every point the list is built, so filtering here preserves it.
-  //
-  // The open chat stays loaded even when it no longer belongs to the view (the
-  // thread needs it), but once resolved it leaves the work lists at once.
-  const workList = view === "mine" || view === "unassigned" || view === "waiting" || view === "campaign_replies";
-  const searched = conversations.filter((c) => {
-    if (workList && c.status === "RESOLVED" && String(c.id ?? c._id) === activeId) return false;
-    if (activeFilter === "Unread") return c.unreadCount > 0;
-    if (activeFilter === "Window closed") return isWindowClosed(c.lastCustomerMessageAt);
-    return true;
-  });
+  const tabs = me?.role === "ADMIN" ? ADMIN_TABS : TEAM_TABS;
 
   // On mobile: show sidebar when no conversation is open, show main otherwise
   const sidebarVisible = !activeId;
@@ -351,11 +368,6 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
               className="shrink-0 [filter:brightness(0)_saturate(100%)_invert(33%)_sepia(50%)_saturate(600%)_hue-rotate(110deg)_brightness(90%)] dark:[filter:brightness(0)_saturate(100%)_invert(75%)_sepia(30%)_saturate(400%)_hue-rotate(90deg)]"
             />
             <span className="font-bold text-[16px] text-gray-900">Inbox</span>
-            {unreadChats > 0 && (
-              <span className="text-[12px] font-semibold text-brand-fg bg-brand-200 px-2 py-0.5 rounded-full">
-                {unreadChats} unread {unreadChats === 1 ? "chat" : "chats"}
-              </span>
-            )}
             {canAddContact && (
               <button
                 type="button"
@@ -381,37 +393,33 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search by name or number..."
+                placeholder="Search every chat by name or number..."
                 className="flex-1 text-[13px] text-gray-600 placeholder:text-gray-400 outline-none bg-transparent"
               />
             </div>
           </div>
 
           {/* Views (server-side) */}
-          <div role="tablist" aria-label="Inbox view" className="flex gap-4 px-4 mb-3 border-b border-gray-100 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-brand/50">
-            {VIEWS.filter((v) => !(v.value === "mine" && me?.role === "ADMIN")).map((v) => {
-              const active = view === v.value;
-              const n = (v.count && counts ? counts[v.count] : 0) ?? 0;
+          <div role="tablist" aria-label="Inbox view" className="flex gap-2.5 pl-4 pr-2 mb-3 border-b border-gray-100 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-brand/50">
+            {tabs.map((v) => {
+              const active = view === v.value && !searching;
+              const { n, tone, title } = tabCount(v.value, counts);
               return (
                 <button
                   key={v.value}
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setView(v.value)}
-                  className={`shrink-0 flex items-center gap-1.5 pb-2 -mb-px border-b-2 text-[13px] transition-colors cursor-pointer ${
+                  title={v.hint}
+                  onClick={() => openTab(v.value)}
+                  className={`shrink-0 flex items-center gap-1 pb-2 -mb-px border-b-2 text-[12.5px] transition-colors cursor-pointer ${
                     active ? "border-brand text-brand-fg font-semibold" : "border-transparent text-gray-500 hover:text-gray-700"
                   }`}
                 >
                   {v.label}
                   {n > 0 && (
-                    <span
-                      title={v.value === "follow_ups" ? `${n} follow-up${n === 1 ? "" : "s"} due now` : undefined}
-                      className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-semibold flex items-center justify-center ${
-                        v.value === "follow_ups" ? "bg-red-500 text-white" : v.value === "unassigned" || v.value === "waiting" ? "bg-amber-100 text-amber-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
-                      }`}
-                    >
-                      {n > 99 ? "99+" : n}
+                    <span title={title} className={`min-w-[18px] h-[18px] rounded-full text-[10.5px] font-semibold flex items-center justify-center tabular-nums ${v.value === "browsing" ? "" : "px-1"} ${tone}`}>
+                      {n > 999 ? "999+" : n}
                     </span>
                   )}
                 </button>
@@ -419,28 +427,29 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
             })}
           </div>
 
-          {/* Filter tabs */}
-          <div className="flex gap-1.5 px-4 pb-3 flex-wrap">
-            {FILTERS.map((f) => {
-              const active = activeFilter === f;
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setActiveFilter(f)}
-                  className={`px-3 py-1.5 rounded-full text-[13px] border transition-colors cursor-pointer ${
-                    active && f === "Window closed"
-                      ? "bg-red-50 border-red-400 text-red-600 font-semibold"
-                      : active
-                      ? "bg-brand-200 border-brand text-brand-fg font-semibold"
-                      : "border-gray-200 text-gray-500 hover:bg-gray-50"
-                  }`}
-                >
-                  {f}
-                </button>
-              );
-            })}
-          </div>
+          {filterPlace && (
+            <div className="px-4 pb-3">
+              <ChatFilterBar
+                place={filterPlace}
+                filters={viewFilters}
+                options={filterOptions}
+                onChange={(next) => setFilters((f) => ({ ...f, [filterPlace]: next }))}
+              />
+            </div>
+          )}
+
+          {/* Offering something to people browsing never hides who is waiting. */}
+          {view === "browsing" && !searching && !!counts?.waiting && (
+            <button
+              type="button"
+              onClick={() => openTab("waiting")}
+              className="mx-4 mb-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[13px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer transition-colors"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              {counts.waiting} {counts.waiting === 1 ? "patient" : "patients"} waiting
+              <span className="ml-auto font-normal text-amber-700">Back to Waiting</span>
+            </button>
+          )}
 
           {/* Conversations */}
           <div
@@ -461,147 +470,53 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
                   </div>
                 </div>
               ))
-            ) : searched.length === 0 ? (
-              <div className="flex items-center justify-center h-32 text-[13px] text-gray-400">
-                {view === "mine" ? "Nothing assigned to you" : view === "unassigned" ? "Every open chat has an owner" : view === "campaign_replies" ? "No open campaign replies" : view === "follow_ups" ? "No follow-ups — set one from the Follow up chip in a chat" : view === "waiting" ? "Nobody is waiting for a reply" : view === "resolved" ? "No resolved chats" : "No conversations found"}
+            ) : conversations.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 px-8 py-12 text-center text-[13px] text-gray-500">
+                <p>{emptyText(searching ? "all" : view, searching, Object.keys(viewFilters).length > 0)}</p>
+                {filterPlace && Object.keys(viewFilters).length > 0 ? (
+                  <button type="button" onClick={() => setFilters((f) => ({ ...f, [filterPlace]: NO_FILTERS }))} className="font-semibold text-brand-fg hover:underline cursor-pointer">
+                    Clear the filters
+                  </button>
+                ) : view === "waiting" && !searching && !!counts?.browsing ? (
+                  <button type="button" onClick={() => openTab("browsing")} className="font-semibold text-brand-fg hover:underline cursor-pointer">
+                    {counts.browsing} {counts.browsing === 1 ? "person is" : "people are"} browsing
+                  </button>
+                ) : null}
               </div>
             ) : (
-              searched.map((c, i) => {
-                const cid = getId(c);
-                const customer = getCustomer(c);
-                const isActive = pathname === `/chats/${cid}`;
-                const unread = isActive ? 0 : c.unreadCount;
-                const displayName = customer?.name || customer?.phone || "Unknown";
-                const initials = getInitials(customer?.name || customer?.phone);
-                const windowClosed = isWindowClosed(c.lastCustomerMessageAt);
-                // Who spoke last, so the preview reads like WhatsApp's.
-                const lastBy = c.lastSenderType === "BOT" ? "⚡ " : c.lastSenderType === "AGENT" ? "You: " : "";
-                // The patient wrote and nobody has answered yet (resolved chats don't count).
-                const row = c as InboxConversation;
-                const waitingMs = row.awaitingReplySince && c.status !== "RESOLVED"
-                  ? now - new Date(row.awaitingReplySince).getTime()
-                  : null;
-                // Only a follow-up shows; legacy Booked / Not interested / No answer rows read as none.
-                const outcome = activeOutcome(row.outcome);
-                const followUpOverdue = outcome === "FOLLOW_UP" && isOverdue(row.followUpAt, now);
-                // In Follow-ups the date is the point of the row.
-                const showFollowUp = view === "follow_ups" && outcome === "FOLLOW_UP" && !!row.followUpAt;
+              groups.map((g) => {
+                const allTicked = g.chats.every((c) => ticked.has(getId(c)));
                 return (
-                  <Link
-                    key={cid || i}
-                    href={`/chats/${cid}`}
-                    className={`group relative flex gap-3 px-4 py-2.5 border-b border-gray-100 transition-colors ${
-                      isActive ? "bg-brand-100" : windowClosed ? "bg-red-50 hover:bg-red-100/70" : unread > 0 ? "bg-white hover:bg-brand-50" : "bg-white hover:bg-gray-50"
-                    }`}
-                  >
-                    {/* Left rail: open chat or unread */}
-                    <span
-                      aria-hidden
-                      className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${
-                        isActive ? "bg-brand" : windowClosed ? "bg-red-500" : unread > 0 ? "bg-brand/70" : "bg-transparent"
-                      }`}
-                    />
-
-                    {/* Avatar */}
-                    <div className="shrink-0 mt-0.5">
-                      <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-[12px] ${
-                        unread > 0 || isActive ? "bg-brand-200 text-brand-strong" : "bg-[#EEF1EF] text-gray-500"
-                      }`}>
-                        {initials}
-                      </div>
-                    </div>
-
-                    {/* Content */}
-                    <div className="flex-1 min-w-0">
-                      {/* Name + time */}
-                      <div className="flex justify-between items-baseline gap-2">
-                        <span className={`bidi-line text-[14px] truncate ${unread > 0 ? "font-bold text-gray-900" : "font-semibold text-gray-800"}`}>
-                          {displayName}
-                        </span>
-                        <span className={`text-[11px] shrink-0 tabular-nums ${unread > 0 ? "text-brand-fg font-semibold" : "text-gray-400"}`}>
-                          {c.lastMessageAt ? formatTime(c.lastMessageAt) : "—"}
-                        </span>
-                      </div>
-
-                      {showFollowUp && (
-                        <div
-                          className={`mt-1 inline-flex max-w-full items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[12px] font-semibold tabular-nums ${
-                            followUpOverdue ? OVERDUE_CHIP : OUTCOME_CHIP.FOLLOW_UP
-                          }`}
-                        >
-                          <CalendarClock className="w-3.5 h-3.5 shrink-0" />
-                          <span className="truncate">
-                            {followUpOverdue ? "Overdue · was due " : "Follow up "}
-                            {fmtWhen(row.followUpAt!)}
-                          </span>
-                        </div>
-                      )}
-
-                      {/* Preview + unread count */}
-                      <div className="flex justify-between items-center gap-2 mt-0.5">
-                        <span className={`min-w-0 flex text-[13px] ${unread > 0 ? "text-gray-700" : "text-gray-500"}`}>
-                          {lastBy && <span className="shrink-0 whitespace-pre text-gray-400">{lastBy}</span>}
-                          <span className="bidi-line truncate">{c.lastMessage || "No messages yet"}</span>
-                        </span>
-                        {unread > 0 && (
-                          <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-brand text-white text-[11px] font-semibold flex items-center justify-center tabular-nums">
-                            {unread > 99 ? "99+" : unread}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* State line: window, status, follow-up, owner — and how long the patient has waited */}
-                      <div className="flex items-center gap-1.5 mt-1.5 min-h-[20px]">
-                        {windowClosed && (
-                          <span
-                            title="24-hour window closed — only templates can be sent"
-                            className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-red-700 bg-red-100 border border-red-300 rounded px-1.5 py-px"
-                          >
-                            <Clock className="w-3 h-3" /> Window closed
-                          </span>
-                        )}
-                        {STATUS_CHIP[c.status] && (
-                          <span className={`text-[10.5px] font-semibold px-1.5 py-px rounded ${STATUS_CHIP[c.status]}`}>
-                            {c.status === "PENDING" ? "Pending" : "Resolved"}
-                          </span>
-                        )}
-                        {outcome && !showFollowUp && (
-                          <span
-                            title={
-                              outcome === "FOLLOW_UP" && row.followUpAt
-                                ? `Follow up ${followUpOverdue ? "was due" : "due"} ${fmtWhen(row.followUpAt)}`
-                                : OUTCOME_LABEL[outcome]
-                            }
-                            className={`min-w-0 truncate text-[10.5px] font-semibold px-1.5 py-px rounded border ${followUpOverdue ? OVERDUE_CHIP : OUTCOME_CHIP[outcome]}`}
-                          >
-                            {OUTCOME_LABEL[outcome]}
-                          </span>
-                        )}
-                        {c.assignedAgent ? (
-                          <span
-                            title={`Assigned to ${c.assignedAgent.name || c.assignedAgent.username}`}
-                            className={`w-5 h-5 rounded-full text-[9px] font-bold flex items-center justify-center ${
-                              c.assignedAgent.id === me?.id ? "bg-brand text-white" : "bg-gray-200 text-gray-600"
-                            }`}
-                          >
-                            {getInitials(c.assignedAgent.name || c.assignedAgent.username)}
-                          </span>
-                        ) : c.aiActiveAt && c.status !== "RESOLVED" ? (
-                          <span title="The store's AI is answering" className="text-[10.5px] font-semibold text-teal-700">AI answering</span>
-                        ) : c.status !== "RESOLVED" ? (
-                          <span className="text-[10.5px] font-medium text-amber-600">Unassigned</span>
-                        ) : null}
-                        {waitingMs !== null && (
-                          <span
-                            title={`Waiting for a reply since ${fmtWhen(row.awaitingReplySince!)}`}
-                            className={`ml-auto shrink-0 whitespace-nowrap inline-flex items-center gap-1 text-[10.5px] font-semibold border rounded px-1.5 py-px tabular-nums ${waitTone(waitingMs)}`}
-                          >
-                            <Hourglass className="w-3 h-3" /> waiting {fmtElapsed(waitingMs)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </Link>
+                  <section key={g.title ?? "all"} aria-label={g.title ?? undefined}>
+                    {g.title && (
+                      <label className="sticky top-0 z-10 flex items-center gap-2.5 border-b border-gray-100 bg-gray-50 px-4 py-2 text-[12px] font-semibold text-gray-600 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={allTicked}
+                          onChange={(e) => tick(g.chats, e.target.checked)}
+                          aria-label={`Select every chat in ${g.title}`}
+                          className="w-4 h-4 accent-brand cursor-pointer"
+                        />
+                        {g.title}
+                        <span className="font-normal text-gray-400 tabular-nums">{Math.max(g.total, g.chats.length)}</span>
+                      </label>
+                    )}
+                    {g.chats.map((c) => {
+                      const cid = getId(c);
+                      return (
+                        <ChatRow
+                          key={cid}
+                          chat={c}
+                          view={searching ? "all" : view}
+                          isOpen={cid === activeId}
+                          meId={me?.id}
+                          now={now}
+                          selected={ticked.has(cid)}
+                          onSelect={myChats ? (on) => tick([c], on) : undefined}
+                        />
+                      );
+                    })}
+                  </section>
                 );
               })
             )}
@@ -616,6 +531,24 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
               </div>
             )}
           </div>
+
+          {/* My chats: resolve the ticked ones together */}
+          {toResolve.length > 0 && (
+            <div className="flex items-center gap-2 border-t border-gray-200 bg-white px-4 py-3">
+              <button
+                type="button"
+                onClick={resolveTicked}
+                disabled={resolving}
+                className="flex-1 inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-brand hover:bg-[#2f5840] text-[13px] font-semibold text-white disabled:opacity-60 cursor-pointer transition-colors"
+              >
+                {resolving ? <Spinner size="xs" label="Resolving" /> : <CheckCircle2 className="w-4 h-4" />}
+                Resolve {toResolve.length} {toResolve.length === 1 ? "chat" : "chats"}
+              </button>
+              <button type="button" onClick={() => setTicked(new Set())} className="h-10 px-3 rounded-xl text-[13px] font-medium text-gray-600 hover:bg-gray-50 cursor-pointer">
+                Cancel
+              </button>
+            </div>
+          )}
 
         </aside>
 

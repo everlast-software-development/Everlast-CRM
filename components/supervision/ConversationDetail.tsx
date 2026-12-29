@@ -15,6 +15,7 @@ import {
   MessagesSquare,
   Mic,
   RefreshCw,
+  Route,
   StickyNote,
   Timer,
   Video,
@@ -24,6 +25,7 @@ import {
 import { apiAddConversationNote, apiGetSupervisionOlderMessages, apiGetSupervisionTimeline, getActiveNumber } from "@/lib/api";
 import type { SupervisionFlowState, SupervisionTimeline } from "@/types";
 import { AssigneePicker } from "@/components/AssigneePicker";
+import { JourneySteps } from "@/components/inbox/PatientJourney";
 import { SeenBy } from "@/components/SeenBy";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
@@ -758,6 +760,16 @@ export function ConversationDetail({
                 </li>
               ))}
             </ul>
+          </Section>
+        )}
+
+        {data.journey && (
+          <Section
+            icon={<Route className="w-4 h-4" />}
+            title="Patient journey"
+            aside={data.journey.interest ? <span className="text-[11px] text-gray-400 truncate" dir="auto">Interested in {data.journey.interest}</span> : undefined}
+          >
+            <JourneySteps journey={data.journey} now={now} />
           </Section>
         )}
 

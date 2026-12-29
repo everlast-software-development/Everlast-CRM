@@ -211,15 +211,42 @@ export function apiGetConversations(
   lastSenderType?: string,
   search?: string,
   view: import("@/types").ConversationView = "all",
+  filters: import("@/types").ChatFilters = {},
 ) {
-  const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const params = new URLSearchParams({ ...filters, page: String(page), limit: String(limit) });
   if (lastSenderType) params.append("lastSenderType", lastSenderType);
   if (search) params.append("search", search);
   if (view !== "all") params.append("view", view);
   return apiFetch<ConversationListResponse>(`/api/conversations?${params}`);
 }
 
-/** The numbers on the inbox's view tabs (Mine / Unassigned / Campaign replies / Follow-ups). */
+/** One chat, in the same shape as a row of the list. 404 when it's on another line. */
+export function apiGetConversation(id: string | number) {
+  return apiFetch<{ success: boolean; data: import("@/types").Conversation }>(`/api/conversations/${id}`);
+}
+
+/** The campaigns and interests the chats in Waiting / Browsing have. */
+export function apiGetChatFilterOptions(view: "waiting" | "browsing") {
+  return apiFetch<{ success: boolean; data: import("@/types").ChatFilterOptions }>(`/api/conversations/filter-options?view=${view}`);
+}
+
+/**
+ * Resolves the chats ticked in My chats. lastCustomerMessageAt is the patient's
+ * last message on this screen: a chat they have written in since stays open.
+ */
+export function apiResolveConversations(chats: { id: number; lastCustomerMessageAt: string | null }[]) {
+  return apiFetch<{ success: boolean; data: import("@/types").BulkResolveResult }>("/api/conversations/resolve", {
+    method: "POST",
+    body: JSON.stringify({ chats }),
+  });
+}
+
+/** What the patient tapped and when they asked for an agent. null when there is nothing to show. */
+export function apiGetJourney(conversationId: string) {
+  return apiFetch<{ success: boolean; data: import("@/types").PatientJourney | null }>(`/api/conversations/${conversationId}/journey`);
+}
+
+/** The numbers on the inbox's tabs. */
 export function apiGetConversationCounts() {
   return apiFetch<{ success: boolean; data: import("@/types").ConversationCounts }>("/api/conversations/counts");
 }
@@ -272,8 +299,10 @@ export function apiSendMessage(
   quotedMessageId?: number | null,
   // clientMessageId: the same id on a retry/double-click returns the first send
   // instead of sending twice. confirmOtherOwner: "reply anyway" in a chat a
-  // colleague owns.
-  opts: { clientMessageId?: string; confirmOtherOwner?: boolean } = {},
+  // colleague owns. lastSeenMessageId: the newest message on screen when they
+  // started writing; a colleague's message after it stops this one
+  // (409 COLLEAGUE_REPLIED).
+  opts: { clientMessageId?: string; confirmOtherOwner?: boolean; lastSeenMessageId?: number } = {},
 ) {
   return apiFetch<SendMessageResponse>("/api/messages/send", {
     method: "POST",
@@ -1117,14 +1146,6 @@ export function apiSaveAiAssistant(value: Partial<import("@/types").AiAssistantS
   );
 }
 
-export function apiSaveAutoAssign(value: import("@/types").AutoAssignSetting) {
-  return apiFetch<{ success: boolean; data: import("@/types").AutoAssignSetting }>(
-    "/api/settings/autoAssign",
-    { method: "PUT", body: JSON.stringify(value) },
-    { numberScoped: false },
-  );
-}
-
 export function apiSaveTestPhones(value: import("@/types").TestPhonesSetting) {
   return apiFetch<{ success: boolean; data: import("@/types").TestPhonesSetting }>(
     "/api/settings/testPhones",
@@ -1213,14 +1234,14 @@ export function apiGetSupervisionOverview(numberId?: number) {
 
 export function apiGetSupervisionConversations(params: {
   filter?: import("@/types").SupervisionFilter;
-  agentId?: number | "unassigned";
+  agentId?: number;
   numberId?: number;
   search?: string;
   // Only chats with a message in the last N days.
   days?: number;
   page?: number;
   limit?: number;
-}) {
+} & import("@/types").ChatFilters) {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") q.set(k, String(v));
   return apiFetch<{
@@ -1229,6 +1250,14 @@ export function apiGetSupervisionConversations(params: {
     slaMinutes: number;
     pagination: { total: number; page: number; limit: number; totalPages: number };
   }>(`/api/supervision/conversations?${q}`, {}, { numberScoped: false });
+}
+
+/** The campaigns and interests the chats on a Supervision tab have, for its filters. */
+export function apiGetSupervisionFilterOptions(filter: "waiting" | "browsing", numberId?: number) {
+  const q = new URLSearchParams({ filter, ...(numberId ? { numberId: String(numberId) } : {}) });
+  return apiFetch<{ success: boolean; data: import("@/types").ChatFilterOptions }>(
+    `/api/supervision/filter-options?${q}`, {}, { numberScoped: false },
+  );
 }
 
 export function apiGetSupervisionTimeline(conversationId: number) {
@@ -1429,7 +1458,7 @@ export function apiSendTemplate(
   // A marketing template to a patient who opted out is always refused:
   // 409 OPTED_OUT (details.scope "line" | "all"). fields: what the agent typed
   // for the template's blanks ({ date, time… }).
-  opts: { clientMessageId?: string; confirmOtherOwner?: boolean; fields?: Record<string, string> } = {},
+  opts: { clientMessageId?: string; confirmOtherOwner?: boolean; lastSeenMessageId?: number; fields?: Record<string, string> } = {},
 ) {
   return apiFetch<{ success: boolean; data: import("@/types").Message }>(
     `/api/templates/conversations/${conversationId}/send-template`,

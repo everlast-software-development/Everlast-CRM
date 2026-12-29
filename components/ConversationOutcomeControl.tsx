@@ -132,7 +132,7 @@ export function ConversationOutcomeControl({
   const chipBody = (
     <>
       {saving ? <Spinner size="xs" label="Saving" /> : <CalendarClock className="w-3.5 h-3.5 shrink-0" />}
-      <span className="truncate">
+      <span className={shownOutcome ? "truncate max-w-[92px] sm:max-w-none" : "hidden sm:block truncate"}>
         {label}
         {when && <span className="hidden lg:inline font-normal"> · {when}</span>}
       </span>

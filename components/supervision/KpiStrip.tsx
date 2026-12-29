@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CheckCheck, Clock, Inbox, MailOpen, Timer, Workflow } from "lucide-react";
+import { CalendarClock, CheckCheck, CircleCheckBig, Clock, MousePointerClick, UserRound } from "lucide-react";
 import type { SupervisionFilter, SupervisionOverview } from "@/types";
 import { formatMinutes } from "./format";
 
@@ -84,7 +84,7 @@ export function KpiStrip({
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
       <KpiCard
-        title="Waiting for reply"
+        title="Waiting"
         icon={<Clock className="w-4 h-4" />}
         value={k.waiting}
         alert={k.waitingOverSla > 0}
@@ -101,44 +101,46 @@ export function KpiStrip({
                 <span className="text-brand-fg">All under {sla} min</span>
               )}
               <span> · longest {formatMinutes(k.longestWaitMinutes)}</span>
+              {k.agentOfflineWaiting > 0 && <span className="block">{k.agentOfflineWaiting} with an offline agent</span>}
             </>
           )
         }
       />
       <KpiCard
-        title="Unread"
-        icon={<MailOpen className="w-4 h-4" />}
-        value={k.unreadChats}
-        active={filter === "unread"}
-        onClick={() => onFilter("unread")}
+        title="Waiting for their agent"
+        icon={<UserRound className="w-4 h-4" />}
+        value={k.waitingWithAgents}
+        alert={k.waitingWithAgentsOverSla > 0}
+        active={filter === "with_agents"}
+        onClick={() => onFilter("with_agents")}
         sub={
-          k.unreadChats === 0 ? (
-            "Everything has been opened"
+          k.waitingWithAgentsOverSla > 0 ? (
+            <span className="text-red-600 font-semibold">{k.waitingWithAgentsOverSla} over {sla} min</span>
+          ) : k.waitingWithAgents > 0 ? (
+            <span className="text-brand-fg">All under {sla} min</span>
           ) : (
-            <>
-              {k.unreadMessages} message{k.unreadMessages === 1 ? "" : "s"}
-              {k.unreadUnassignedChats > 0 && <span className="text-amber-600 font-semibold"> · {k.unreadUnassignedChats} unassigned</span>}
-            </>
+            "Agents are up to date"
           )
         }
       />
       <KpiCard
-        title="Answered today"
-        icon={<CheckCheck className="w-4 h-4" />}
-        value={k.answeredToday}
-        sub="Patients replied to by the team"
+        title="Not resolved"
+        icon={<CircleCheckBig className="w-4 h-4" />}
+        value={k.answeredNotResolved}
+        onClick={() => onFilter("with_agents")}
+        sub="Answered, still open with an agent"
       />
       <KpiCard
-        title="Dropped halfway"
-        icon={<Workflow className="w-4 h-4" />}
-        value={k.droppedHalfwayToday}
-        active={filter === "halfway"}
-        onClick={() => onFilter("halfway")}
-        sub={`Today · ${k.flowsStartedToday} flow${k.flowsStartedToday === 1 ? "" : "s"} started`}
+        title="Browsing"
+        icon={<MousePointerClick className="w-4 h-4" />}
+        value={k.browsing}
+        active={filter === "browsing"}
+        onClick={() => onFilter("browsing")}
+        sub={`${k.droppedHalfwayToday} dropped halfway today`}
       />
       <KpiCard
         title="Follow-ups due"
-        icon={<Inbox className="w-4 h-4" />}
+        icon={<CalendarClock className="w-4 h-4" />}
         value={k.followUpsDue}
         alert={k.followUpsDue > 0}
         active={filter === "follow_up"}
@@ -146,16 +148,14 @@ export function KpiStrip({
         sub={k.followUpsDue > 0 ? <span className="text-red-600 font-semibold">Due now or overdue</span> : "Nothing due"}
       />
       <KpiCard
-        title="Avg first response"
-        icon={<Timer className="w-4 h-4" />}
-        value={formatMinutes(k.avgFirstResponseMinutes)}
-        alert={k.avgFirstResponseMinutes !== null && k.avgFirstResponseMinutes >= sla}
+        title="Answered today"
+        icon={<CheckCheck className="w-4 h-4" />}
+        value={k.answeredToday}
         sub={
-          k.unansweredToday > 0 ? (
-            <span className="text-red-600 font-semibold">{k.unansweredToday} unanswered today</span>
-          ) : (
-            "Today · working time"
-          )
+          <>
+            First reply in {formatMinutes(k.avgFirstResponseMinutes)}
+            {k.unansweredToday > 0 && <span className="text-red-600 font-semibold"> · {k.unansweredToday} unanswered</span>}
+          </>
         }
       />
     </div>
