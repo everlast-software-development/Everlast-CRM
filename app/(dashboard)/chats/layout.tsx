@@ -400,7 +400,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
           </div>
 
           {/* Views (server-side) */}
-          <div role="tablist" aria-label="Inbox view" className="flex gap-2.5 pl-4 pr-2 mb-3 border-b border-gray-100 overflow-x-auto [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-brand/50">
+          <div role="tablist" aria-label="Inbox view" className="flex flex-wrap gap-x-2.5 gap-y-1.5 pl-4 pr-2 mb-3 border-b border-gray-100">
             {tabs.map((v) => {
               const active = view === v.value && !searching;
               const { n, tone, title } = tabCount(v.value, counts);

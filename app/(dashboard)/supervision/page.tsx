@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, FileText, MessagesSquare, MonitorPlay, RefreshCw } from "lucide-react";
-import { apiGetSupervisionConversations, apiGetSupervisionFilterOptions, apiGetSupervisionOverview } from "@/lib/api";
+import { apiGetSupervisionConversations, apiGetSupervisionCounts, apiGetSupervisionFilterOptions, apiGetSupervisionOverview } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { homePathFor } from "@/lib/permissions";
 import type { ChatFilters, SupervisionConversation, SupervisionFilter, SupervisionOverview } from "@/types";
@@ -190,6 +190,22 @@ function SupervisionScreen() {
     };
   }, [numberId, refreshKey, retry]);
 
+  // ── The number on every tab, for the same agent, line, period and search ──
+  const countsKey = `${days}|${agentFilter ?? ""}|${numberId ?? ""}|${query}`;
+  const [tabCounts, setTabCounts] = useState<{ key: string; counts: Record<SupervisionFilter, number> } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    apiGetSupervisionCounts({ agentId: agentFilter ?? undefined, numberId, search: query || undefined, days: days || undefined })
+      .then((res) => {
+        if (!cancelled) setTabCounts({ key: countsKey, counts: res.data });
+      })
+      .catch(() => {}); // the tabs still work without their numbers; the next refresh tries again
+    return () => {
+      cancelled = true;
+    };
+  }, [countsKey, agentFilter, numberId, query, days, refreshKey, retry]);
+  const counts = tabCounts?.key === countsKey ? tabCounts.counts : null;
+
   // ── Chat list ──
   const listKey = `${filter}|${days}|${agentFilter ?? ""}|${numberId ?? ""}|${query}|${JSON.stringify(activeFilters)}`;
 
@@ -269,24 +285,6 @@ function SupervisionScreen() {
     const a = overview?.agents.find((x) => x.id === agentFilter);
     return a ? `${personName(a)}’s chats` : "One agent’s chats";
   }, [agentFilter, overview]);
-
-  const counts = useMemo(() => {
-    const c: Partial<Record<SupervisionFilter, number>> = {};
-    if (overview) {
-      const k = overview.kpis;
-      if (agentFilter === null) {
-        c.waiting = k.waiting;
-        c.browsing = k.browsing;
-      } else {
-        const a = overview.agents.find((x) => x.id === agentFilter);
-        if (a) c.with_agents = a.openChats;
-      }
-    }
-    // The open tab's own total is exact; while a filter is on, it counts
-    // something else.
-    if (total !== null && !query && !days && !filtered) c[filter] = total;
-    return c;
-  }, [overview, agentFilter, total, filter, query, days, filtered]);
 
   const loadOptions = useCallback((place: "waiting" | "browsing") => apiGetSupervisionFilterOptions(place, numberId), [numberId]);
   const filterOptions = useChatFilterOptions(filterPlace, loadOptions);

@@ -197,7 +197,8 @@ export function ConversationList({
 }: {
   filter: SupervisionFilter;
   onFilter: (f: SupervisionFilter) => void;
-  counts: Partial<Record<SupervisionFilter, number>>;
+  /** How many each tab lists; null until they arrive. */
+  counts: Record<SupervisionFilter, number> | null;
   search: string;
   onSearch: (s: string) => void;
   /** Only chats with a message in the last N days (0 = any time). */
@@ -257,15 +258,11 @@ export function ConversationList({
         </select>
       </div>
 
-      {/* Filter tabs */}
-      <div
-        role="tablist"
-        aria-label="Chat filter"
-        className="flex gap-2.5 pl-4 pr-2 border-b border-gray-100 overflow-x-auto shrink-0 [scrollbar-width:thin] [scrollbar-color:rgba(59,105,76,0.25)_transparent] [&::-webkit-scrollbar]:h-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-brand/25 [&::-webkit-scrollbar-thumb]:rounded-full"
-      >
+      {/* Places. A grid, so every one and its number shows without scrolling. */}
+      <div role="tablist" aria-label="Chat filter" className="grid grid-cols-2 sm:grid-cols-3 gap-1 px-3 pb-2.5 border-b border-gray-100 shrink-0">
         {FILTER_TABS.map((t) => {
           const active = filter === t.value;
-          const n = counts[t.value];
+          const n = counts?.[t.value];
           return (
             <button
               key={t.value}
@@ -273,18 +270,18 @@ export function ConversationList({
               role="tab"
               aria-selected={active}
               onClick={() => onFilter(t.value)}
-              className={`shrink-0 flex items-center gap-1 pb-2 -mb-px border-b-2 text-[12.5px] transition-colors cursor-pointer ${
-                active ? "border-brand text-brand-fg font-semibold" : "border-transparent text-gray-500 hover:text-gray-700"
+              className={`min-w-0 flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-1.5 text-[12.5px] transition-colors cursor-pointer ${
+                active ? "bg-brand-100 text-brand-fg font-semibold" : "text-gray-600 hover:bg-gray-50"
               }`}
             >
-              {t.label}
-              {n !== undefined && n > 0 && (
+              <span className="truncate">{t.label}</span>
+              {n !== undefined && (
                 <span
-                  className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10.5px] font-semibold flex items-center justify-center tabular-nums ${
-                    t.value === "waiting" ? "bg-amber-100 text-amber-700" : active ? "bg-brand-200 text-brand-fg" : "bg-gray-100 text-gray-500"
+                  className={`shrink-0 text-[11.5px] font-semibold tabular-nums ${
+                    t.value === "waiting" && n > 0 ? "min-w-[20px] text-center px-1.5 rounded-full bg-amber-100 text-amber-700" : active ? "text-brand-fg" : n > 0 ? "text-gray-500" : "text-gray-300"
                   }`}
                 >
-                  {n > 999 ? "999+" : n}
+                  {n.toLocaleString("en-US")}
                 </span>
               )}
             </button>

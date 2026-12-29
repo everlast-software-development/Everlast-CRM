@@ -1253,6 +1253,15 @@ export function apiGetSupervisionConversations(params: {
 }
 
 /** The campaigns and interests the chats on a Supervision tab have, for its filters. */
+/** How many patients each tab lists, for the same agent, line, period and search as the list. */
+export function apiGetSupervisionCounts(params: { agentId?: number; numberId?: number; search?: string; days?: number }) {
+  const q = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== "") q.set(k, String(v)); });
+  return apiFetch<{ success: boolean; data: Record<import("@/types").SupervisionFilter, number> }>(
+    `/api/supervision/counts?${q}`, {}, { numberScoped: false },
+  );
+}
+
 export function apiGetSupervisionFilterOptions(filter: "waiting" | "browsing", numberId?: number) {
   const q = new URLSearchParams({ filter, ...(numberId ? { numberId: String(numberId) } : {}) });
   return apiFetch<{ success: boolean; data: import("@/types").ChatFilterOptions }>(
