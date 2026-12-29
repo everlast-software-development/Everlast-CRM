@@ -3,7 +3,8 @@
 // Handing someone's open chats to a colleague, or back to the shared queue. One dialog for every way that happens:
 //   - end of shift (the agent's own status menu) — POST /users/me/hand-over,
 //   - a supervisor covering an absence (Supervision → Team) — POST /supervision/hand-over,
-//   - deactivating an account (Settings → Users) — PUT /users/:id { isActive: false, handOverTo }.
+//   - deactivating an account (Settings → Users) — PUT /users/:id { isActive: false, handOverTo },
+//   - a supervisor giving out the ticked chats (Supervision) — POST /supervision/assign.
 // The caller does the request; this only picks who receives the work.
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -40,6 +41,9 @@ export function HandOverDialog({
   intro,
   heading = "Hand their open chats to",
   excludeUserId,
+  allowNobody = true,
+  detail,
+  rank,
   confirmLabel,
   danger = false,
   onCancel,
@@ -50,6 +54,12 @@ export function HandOverDialog({
   heading?: string;
   /** Whose work it is — not offered as a recipient. */
   excludeUserId: number | null;
+  /** Offer "No one for now". Without it, a person must be chosen. */
+  allowNobody?: boolean;
+  /** A few words about someone, beside whether they're online. */
+  detail?: (userId: number) => string | null;
+  /** Lowest first; people who are level keep the usual order (online first, then by name). */
+  rank?: (person: AssignableUser) => number;
   confirmLabel: string;
   danger?: boolean;
   onCancel: () => void;
@@ -91,16 +101,18 @@ export function HandOverDialog({
       <form onSubmit={submit} className="px-6 pb-6 space-y-3 min-h-0 flex flex-col">
         <span className={labelCls}>{heading}</span>
         <div role="radiogroup" aria-label={heading} className="space-y-1.5 overflow-y-auto max-h-[300px] -mx-1 px-1">
-          <label className={option(to === null)}>
-            <input type="radio" name="hand-over-to" checked={to === null} onChange={() => setTo(null)} className="accent-brand" />
-            <span className="w-6 h-6 rounded-full border border-dashed border-amber-300 bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-              <Inbox className="w-3.5 h-3.5" />
-            </span>
-            <span className="flex-1 min-w-0">
-              No one for now
-              <span className="block text-[11px] font-normal text-gray-400">Patients still waiting go to Waiting; the first agent to reply takes each chat</span>
-            </span>
-          </label>
+          {allowNobody && (
+            <label className={option(to === null)}>
+              <input type="radio" name="hand-over-to" checked={to === null} onChange={() => setTo(null)} className="accent-brand" />
+              <span className="w-6 h-6 rounded-full border border-dashed border-amber-300 bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <Inbox className="w-3.5 h-3.5" />
+              </span>
+              <span className="flex-1 min-w-0">
+                No one for now
+                <span className="block text-[11px] font-normal text-gray-400">Patients still waiting are given to agents who are online, or stay in Waiting</span>
+              </span>
+            </label>
+          )}
           {people === null ? (
             <div className="flex items-center gap-2 px-3 py-2 text-[12px] text-gray-400">
               <Spinner size="xs" label="Loading" /> Loading colleagues…
@@ -108,7 +120,7 @@ export function HandOverDialog({
           ) : people.length === 0 ? (
             <p className="px-3 py-2 text-[12px] text-gray-400">No colleague can take chats right now.</p>
           ) : (
-            people.map((u) => (
+            (rank ? [...people].sort((a, b) => rank(a) - rank(b)) : people).map((u) => (
               <label key={u.id} className={option(to === u.id)}>
                 <input type="radio" name="hand-over-to" checked={to === u.id} onChange={() => setTo(u.id)} className="accent-brand" />
                 <span className="relative w-6 h-6 rounded-full bg-gray-100 text-gray-600 text-[10px] font-bold flex items-center justify-center shrink-0">
@@ -116,13 +128,13 @@ export function HandOverDialog({
                   <span className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full ring-2 ring-white ${PRESENCE_DOT[u.status]}`} />
                 </span>
                 <span className="flex-1 min-w-0 truncate">{nameOf(u)}</span>
-                <span className="text-[11px] font-normal text-gray-400 shrink-0">{PRESENCE_LABEL[u.status]}</span>
+                <span className="text-[11px] font-normal text-gray-400 shrink-0">{[detail?.(u.id), PRESENCE_LABEL[u.status]].filter(Boolean).join(" · ")}</span>
               </label>
             ))
           )}
         </div>
         {error && <p role="alert" className="text-[13px] text-red-500 font-medium">{error}</p>}
-        <DialogButtons saving={saving} onCancel={onCancel} label={confirmLabel} danger={danger} />
+        <DialogButtons saving={saving} onCancel={onCancel} label={confirmLabel} danger={danger} disabled={!allowNobody && to === null} />
       </form>
     </DialogShell>
   );

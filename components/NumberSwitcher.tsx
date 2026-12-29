@@ -22,7 +22,7 @@ type LineCount = { id: number; label: string; unreadChats: number; waiting: numb
 
 const POLL_MS = 30_000;
 const DEBOUNCE_MS = 1_500;
-const COUNT_EVENTS = ["message.new", "message.created", "conversation.updated", "flow.handoff"];
+const COUNT_EVENTS = ["message.new", "message.created", "conversation.updated", "flow.handoff", "chat.assigned_to_you"];
 
 const lineCountStore = {
   data: null as LineCount[] | null,

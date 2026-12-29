@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { MousePointerClick, Search, StickyNote, X } from "lucide-react";
+import { MousePointerClick, Search, StickyNote, UserPlus, X } from "lucide-react";
 import type { SupervisionConversation, SupervisionFilter } from "@/types";
 import { Spinner } from "@/components/ui/spinner";
 import { waitingReason } from "@/lib/chatOutcome";
+import { isWindowClosed } from "@/lib/messagingWindow";
 import { FlowChip, NumberChip, OutcomeChip, WaitChip } from "./chips";
 import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, personName, timeAgo } from "./format";
 
@@ -20,7 +21,7 @@ export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
 
 const EMPTY: Record<SupervisionFilter, { title: string; sub: string }> = {
   waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here." },
-  with_agents: { title: "No open chats with agents.", sub: "Chats an agent replied in, until they resolve them, show here." },
+  with_agents: { title: "No open chats with agents.", sub: "Chats an agent has, until they resolve them, show here." },
   browsing: { title: "Nobody is browsing.", sub: "People who only tapped buttons, and were answered by a flow, show here." },
   follow_up: { title: "No follow-ups scheduled.", sub: "Chats an agent marked “Follow up” show here, soonest first." },
   resolved: { title: "Nothing resolved yet.", sub: "Finished chats show here. One reopens if the patient writes again." },
@@ -41,6 +42,9 @@ function Row({
   slaMinutes,
   now,
   onSelect,
+  showLine,
+  ticked,
+  onTick,
 }: {
   c: SupervisionConversation;
   filter: SupervisionFilter;
@@ -48,6 +52,12 @@ function Row({
   slaMinutes: number;
   now: number;
   onSelect: () => void;
+  /** Name the WhatsApp line: the list holds more than one. */
+  showLine: boolean;
+  /** Chosen to be given to an agent. */
+  ticked: boolean;
+  /** Without it there is no tick box. */
+  onTick?: (on: boolean) => void;
 }) {
   const waiting = c.waitingMinutes;
   const late = c.overSla || (waiting !== null && waiting >= slaMinutes);
@@ -55,24 +65,41 @@ function Row({
   const name = patientName(c.customer);
   const prefix = c.lastSenderType ? SENDER_PREFIX[c.lastSenderType] : "";
   const browsing = filter === "browsing";
+  // Too late to write to them without a template.
+  const windowClosed = browsing && isWindowClosed(c.lastCustomerMessageAt, now);
   const reason = filter === "waiting" ? waitingReason(c) : null;
   // People who only tap buttons aren't unread work.
   const unread = browsing ? 0 : c.unreadCount;
   const preview = c.lastMessage ? messagePreview({ messageType: null, content: c.lastMessage }) : "";
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-current={selected ? "true" : undefined}
-      className={`group relative w-full text-left flex gap-3 px-4 py-3 border-b border-gray-100 transition-colors cursor-pointer ${
-        selected ? "bg-brand-100" : late ? "bg-red-50 hover:bg-red-100/70" : "bg-white hover:bg-gray-50"
+    <div
+      className={`group relative flex border-b border-gray-100 transition-colors ${
+        selected ? "bg-brand-100" : late || windowClosed ? "bg-red-50 hover:bg-red-100/70" : "bg-white hover:bg-gray-50"
       }`}
     >
+      {onTick && (
+        // A finished chat keeps the space, so the names stay in one line.
+        <label className={`flex items-center pl-4 pr-0.5 ${c.status === "RESOLVED" ? "invisible" : "cursor-pointer"}`} title="Tick to give to an agent">
+          <input
+            type="checkbox"
+            checked={ticked}
+            onChange={(e) => onTick(e.target.checked)}
+            aria-label={`Choose ${name}`}
+            className="w-4 h-4 accent-brand cursor-pointer"
+          />
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={selected ? "true" : undefined}
+        className={`flex-1 min-w-0 text-left flex gap-3 py-3 pr-4 cursor-pointer ${onTick ? "pl-2.5" : "pl-4"}`}
+      >
       <span
         aria-hidden
         className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${
-          selected ? "bg-brand" : late ? "bg-red-500" : warn ? "bg-amber-400" : "bg-transparent"
+          selected ? "bg-brand" : late || windowClosed ? "bg-red-500" : warn ? "bg-amber-400" : "bg-transparent"
         }`}
       />
 
@@ -126,7 +153,7 @@ function Row({
 
         {/* State: why they wait, follow-up, flow, notes · line, owner */}
         <div className="flex items-center gap-1.5 mt-1.5 min-h-[20px]">
-          <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
             {reason && (
               <span className={`${REASON_CHIP} ${reason === "Asked for an agent" ? "bg-violet-50 text-violet-700 border-violet-200" : "bg-gray-50 text-gray-600 border-gray-200"}`}>
                 {reason}
@@ -138,6 +165,9 @@ function Row({
             {browsing && c.lastCampaign && (
               <span title={`Campaign: ${c.lastCampaign.name}`} className="min-w-0 truncate text-[11px] text-gray-400">{c.lastCampaign.name}</span>
             )}
+            {windowClosed && (
+              <span title="24-hour window closed: only templates can be sent" className={`${REASON_CHIP} text-red-700 bg-red-100 border-red-300`}>Window closed</span>
+            )}
             <OutcomeChip outcome={c.outcome} followUpAt={c.followUpAt} followUpOverdue={c.followUpOverdue} />
             <FlowChip flow={c.flow} />
             {c.noteCount > 0 && (
@@ -147,7 +177,7 @@ function Row({
               </span>
             )}
           </div>
-          <NumberChip label={c.whatsappNumber.label} />
+          {showLine && <NumberChip label={c.whatsappNumber.label} />}
           {c.otherChats.length > 0 && (
             <span
               title={c.otherChats.map((o) => `Also on ${o.whatsappNumber.label}`).join("\n")}
@@ -169,7 +199,8 @@ function Row({
           ) : null}
         </div>
       </div>
-    </button>
+      </button>
+    </div>
   );
 }
 
@@ -194,6 +225,10 @@ export function ConversationList({
   scopeLabel,
   filterBar,
   filtered,
+  showLine,
+  ticked,
+  onTick,
+  onAssign,
 }: {
   filter: SupervisionFilter;
   onFilter: (f: SupervisionFilter) => void;
@@ -220,8 +255,18 @@ export function ConversationList({
   filterBar?: ReactNode;
   /** Some of them are on. */
   filtered: boolean;
+  /** Name each chat's WhatsApp line: the list holds more than one. */
+  showLine: boolean;
+  /** The chats chosen to be given to an agent. */
+  ticked: ReadonlySet<number>;
+  onTick: (ids: number[], on: boolean) => void;
+  /** Without it (nobody to choose for), there are no tick boxes. */
+  onAssign?: () => void;
 }) {
   const empty = EMPTY[filter];
+  const canTick = !!onAssign && filter !== "resolved";
+  const tickable = canTick ? (rows ?? []).filter((r) => r.status !== "RESOLVED").map((r) => r.id) : [];
+  const chosen = tickable.filter((id) => ticked.has(id)).length;
 
   return (
     <div className="flex flex-col min-h-0 h-full">
@@ -298,6 +343,19 @@ export function ConversationList({
         </div>
       )}
 
+      {tickable.length > 0 && (
+        <label className="flex items-center gap-2.5 border-b border-gray-100 px-4 py-2 text-[12px] text-gray-500 shrink-0 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={chosen === tickable.length}
+            ref={(el) => { if (el) el.indeterminate = chosen > 0 && chosen < tickable.length; }}
+            onChange={(e) => onTick(tickable, e.target.checked)}
+            className="w-4 h-4 accent-brand cursor-pointer"
+          />
+          {chosen > 0 ? <span className="font-semibold text-gray-700">{chosen} chosen</span> : "Tick chats to give them to an agent"}
+        </label>
+      )}
+
       {/* Rows */}
       <div
         onScroll={(e) => {
@@ -328,7 +386,18 @@ export function ConversationList({
           </div>
         ) : (
           rows.map((c) => (
-            <Row key={c.id} c={c} filter={filter} selected={selectedId === c.id} slaMinutes={slaMinutes} now={now} onSelect={() => onSelect(c.id)} />
+            <Row
+              key={c.id}
+              c={c}
+              filter={filter}
+              selected={selectedId === c.id}
+              slaMinutes={slaMinutes}
+              now={now}
+              onSelect={() => onSelect(c.id)}
+              showLine={showLine}
+              ticked={ticked.has(c.id)}
+              onTick={canTick ? (on) => onTick([c.id], on) : undefined}
+            />
           ))
         )}
 
@@ -346,6 +415,22 @@ export function ConversationList({
           </div>
         )}
       </div>
+
+      {chosen > 0 && (
+        <div className="flex items-center gap-2 border-t border-gray-200 bg-white px-4 py-3 shrink-0">
+          <button
+            type="button"
+            onClick={onAssign}
+            className="flex-1 inline-flex items-center justify-center gap-2 h-10 rounded-xl bg-brand hover:bg-[#2f5840] text-[13px] font-semibold text-white cursor-pointer transition-colors"
+          >
+            <UserPlus className="w-4 h-4" />
+            Assign {chosen} {chosen === 1 ? "chat" : "chats"}
+          </button>
+          <button type="button" onClick={() => onTick(tickable, false)} className="h-10 px-3 rounded-xl text-[13px] font-medium text-gray-600 hover:bg-gray-50 cursor-pointer">
+            Cancel
+          </button>
+        </div>
+      )}
     </div>
   );
 }

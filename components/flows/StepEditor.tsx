@@ -517,7 +517,7 @@ export function StepEditor({ type, data, problems, onChange, onDelete, templates
         {type === "assign" && (
           <>
             <p className="text-[12px] text-gray-600 bg-brand-100 rounded-lg px-3 py-2">
-              The patient goes to Waiting in the inbox. The first agent to reply takes the chat.
+              The chat goes to an agent who is online. With nobody online, the patient is in Waiting in the inbox.
             </p>
             <Field label="Message before handing over (optional)">
               <FormatTextarea

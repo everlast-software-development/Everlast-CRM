@@ -37,8 +37,8 @@ function initials(u: { name?: string | null; username: string }): string {
 /**
  * Who owns this conversation, and the control to change it.
  *
- * A chat becomes an agent's with the first message they send; there is nothing
- * to pick up here. The owner decides from then on (server rule,
+ * Agents are given their chats, automatically or by a supervisor; a patient who is
+ * only browsing becomes theirs with the first message they send. The owner decides from then on (server rule,
  * utils/conversationAssignment.js): the owner and supervisors/admins can hand it
  * to someone else, or let it go. On a colleague's
  * chat an agent sees who owns it and can only take it over — while the owner
@@ -138,7 +138,7 @@ export function AssigneePicker({ conversationId, assignee }: { conversationId: s
         disabled={saving}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={assignee ? `${label} has this chat` : "No agent has this chat. The first one to reply takes it."}
+        title={assignee ? `${label} has this chat` : "No agent has this chat"}
         className={`flex items-center gap-1.5 h-8 pl-1 pr-2 rounded-full border text-[12px] font-medium transition-colors disabled:cursor-wait ${
           assignee
             ? "border-gray-200 text-gray-700 hover:bg-gray-50"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ChevronDown, Headset, Megaphone, MessageCircle, MousePointerClick, Route } from "lucide-react";
 import { apiGetJourney } from "@/lib/api";
 import { fmtElapsed, personName } from "@/lib/chatOutcome";
@@ -93,7 +93,7 @@ export function JourneyBar({ conversationId, version, now }: { conversationId: s
 
   if (!journey) return null;
   const open = choice ?? journey.stillWaiting;
-  const summary = journey.steps.filter((s) => s.kind !== "campaign" && s.kind !== "asked" && s.text).map((s) => s.text).join("  →  ");
+  const looked = journey.steps.filter((s) => s.kind !== "campaign" && s.kind !== "asked" && s.text);
   const title = journey.stillWaiting ? "Asked for an agent" : "What they looked at";
 
   return (
@@ -109,8 +109,17 @@ export function JourneyBar({ conversationId, version, now }: { conversationId: s
           {title}
           {journey.stillWaiting && journey.askedAt && <span className="font-normal"> {fmtElapsed(msBetween(journey.askedAt, now))} ago</span>}
         </span>
-        <span className="min-w-0 flex-1 truncate text-gray-500" dir="auto">
-          {journey.stillWaiting && journey.interest ? `Interested in ${journey.interest}` : !open ? summary : ""}
+        {/* Always first → last from left to right: as one text, Arabic steps
+            swapped places around an arrow that kept pointing right. */}
+        <span className="min-w-0 flex-1 truncate text-gray-500" dir="ltr">
+          {journey.stillWaiting && journey.interest
+            ? <>Interested in <bdi>{journey.interest}</bdi></>
+            : !open && looked.map((s, i) => (
+              <Fragment key={`${s.at}-${i}`}>
+                {i > 0 && <span className="mx-1.5 text-gray-400">→</span>}
+                <bdi>{s.text}</bdi>
+              </Fragment>
+            ))}
         </span>
         <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

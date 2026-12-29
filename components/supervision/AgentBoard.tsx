@@ -233,7 +233,7 @@ export function AgentBoard({
           intro={
             <>
               {personName(handingOver)} has {handingOver.openChats} open chat{handingOver.openChats === 1 ? "" : "s"}. Their open chats go to a
-              colleague, or back to Waiting — useful when they&apos;re off or away.
+              colleague, or to whoever is online — useful when they&apos;re off or away.
             </>
           }
           excludeUserId={handingOver.id}

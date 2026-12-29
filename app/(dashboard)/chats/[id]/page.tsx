@@ -81,6 +81,7 @@ import { AssigneePicker } from "@/components/AssigneePicker";
 import { ResolveButton } from "@/components/ResolveButton";
 import { AiHandoffBanner } from "@/components/AiHandoffBanner";
 import { JourneyBar } from "@/components/inbox/PatientJourney";
+import { WaitingChat } from "@/components/inbox/WaitingChat";
 import { ChatViewers } from "@/components/ChatViewers";
 import { ConversationOutcomeControl } from "@/components/ConversationOutcomeControl";
 import { OptOutBanner, isMarketingTemplate, isOptedOut, useOptOutState, type OptOutState } from "@/components/OptOut";
@@ -91,9 +92,9 @@ function isWindowClosedError(err: unknown): boolean {
   return err instanceof ApiError && err.code === "WINDOW_CLOSED";
 }
 
-// Nothing went out: a colleague answered first, or has this chat. (Unlike a
+// Nothing went out: a colleague answered first or has this chat, or it is in Waiting. (Unlike a
 // failed delivery, which stays on screen as a failed message.)
-const NOT_SENT_CODES = ["COLLEAGUE_REPLIED", "OWNER_ONLINE", "ASSIGNED_TO_OTHER"];
+const NOT_SENT_CODES = ["COLLEAGUE_REPLIED", "OWNER_ONLINE", "ASSIGNED_TO_OTHER", "CHAT_WAITING"];
 const notSentCode = (err: unknown) => (err instanceof ApiError && err.code && NOT_SENT_CODES.includes(err.code) ? err.code : null);
 
 /** What every send carries for the server's checks (the API's utils/sendGate.js). */
@@ -1152,7 +1153,14 @@ function TemplatePickerModal({
 }
 
 
+// A patient in Waiting is for the agent they are given to: the others see who
+// they are and how long they have waited (the server refuses the messages too).
 export default function ConversationPage() {
+  const { openChat } = useConversationsContext();
+  return openChat?.locked ? <WaitingChat chat={openChat} /> : <ChatPage />;
+}
+
+function ChatPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const toast = useToast();

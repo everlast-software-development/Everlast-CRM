@@ -24,8 +24,12 @@ const inbox: DocPage = {
           <Who roles={rolesWith("conversation:write")} />
           <Lead>
             {t(
-              "The inbox opens on Waiting: the patients who need a person now, the longest wait first. Click a chat to open it on the right.",
-              "يفتح صندوق المحادثات على تبويب Waiting: المرضى الذين يحتاجون إلى موظف الآن، الأطول انتظاراً أولاً. اضغط على أي محادثة لفتحها على اليمين.",
+              ctx.can("team:supervise")
+                ? "The inbox opens on Waiting: the patients who need a person and have none, the longest wait first. Click a chat to open it on the right."
+                : "The inbox opens on My chats: the patients given to you, the longest wait first. Click a chat to open it on the right.",
+              ctx.can("team:supervise")
+                ? "يفتح صندوق المحادثات على تبويب Waiting: المرضى الذين يحتاجون إلى موظف وليس لهم أحد، الأطول انتظاراً أولاً. اضغط على أي محادثة لفتحها على اليمين."
+                : "يفتح صندوق المحادثات على تبويب My chats: المرضى الذين أُسندوا إليك، الأطول انتظاراً أولاً. اضغط على أي محادثة لفتحها على اليمين.",
             )}
           </Lead>
           <Shot name={ctx.role === "AGENT" ? "agent-inbox" : "inbox"} alt={t("The inbox", "صندوق المحادثات")} />
@@ -34,26 +38,36 @@ const inbox: DocPage = {
             head={[t("Tab", "التبويب"), t("Shows", "يعرض")]}
             rows={[
               [<Ui key="t">Waiting</Ui>, t(
-                "Patients who need a reply and have no agent, or whose agent is offline. The longest wait is first. Start here.",
-                "مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل. الأطول انتظاراً أولاً. ابدأ من هنا.",
+                `Patients who need a reply and have no agent, or whose agent is offline. The longest wait is first. ${ctx.can("team:supervise")
+                  ? "Agents see this list but can't open the chats: assign them on Supervision."
+                  : "You can see who they are, but the chats open only for the agent they are given to."}`,
+                `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل. الأطول انتظاراً أولاً. ${ctx.can("team:supervise")
+                  ? "يرى الموظفون هذه القائمة ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
+                  : "يمكنك رؤية من هم، لكن المحادثة تُفتح فقط للموظف الذي تُسند إليه."}`,
               )],
               ...(ctx.role === "ADMIN"
-                ? [[<Ui key="t">All</Ui>, t(
-                    "Every chat on the line, newest first. Admins answer patients but chats are never theirs, so they have no My chats.",
-                    "كل المحادثات على هذا الرقم، الأحدث أولاً. مدير النظام يرد على المرضى لكن المحادثات لا تُسند إليه، لذلك لا يوجد لديه My chats.",
-                  )]]
+                ? []
                 : [[<Ui key="t">My chats</Ui>, t(
                     "Your open chats. Needs reply is on top; Patient quiet is below: you answered and they haven't written back.",
                     "محادثاتك المفتوحة. في الأعلى Needs reply (تحتاج ردك)، وتحتها Patient quiet: رددت عليهم ولم يكتبوا بعد.",
                   )]]),
               [<Ui key="t">Browsing</Ui>, t(
-                "Patients who only tapped buttons in a campaign and asked for nobody. Each row shows what interested them, so you can write to them when Waiting is empty.",
-                "مرضى ضغطوا على أزرار الحملة فقط ولم يطلبوا أحداً. يظهر في كل سطر ما يهمهم، لتراسلهم عندما تفرغ قائمة Waiting.",
+                "Patients who only tapped buttons in a campaign and asked for nobody. Each row shows what interested them, so you can write to them when nobody is waiting for you.",
+                "مرضى ضغطوا على أزرار الحملة فقط ولم يطلبوا أحداً. يظهر في كل سطر ما يهمهم، لتراسلهم عندما لا ينتظر أحد ردك.",
               )],
               [<Ui key="t">Follow-ups</Ui>, t(
                 "Chats with a follow-up set, soonest first. The red badge counts the ones due now.",
                 "محادثات عليها متابعة، الأقرب موعداً أولاً. الرقم الأحمر يعدّ المتابعات المستحقة الآن.",
               )],
+              [<Ui key="t">All</Ui>, ctx.role === "ADMIN"
+                ? t(
+                    "Every chat on the line, newest first, resolved ones too. Admins answer patients but chats are never theirs, so they have no My chats.",
+                    "كل المحادثات على هذا الرقم، الأحدث أولاً، وحتى المنتهية منها. مدير النظام يرد على المرضى لكن المحادثات لا تُسند إليه، لذلك لا يوجد لديه My chats.",
+                  )
+                : t(
+                    "Every chat on the line, newest first, resolved ones too. Each row says whose chat it is.",
+                    "كل المحادثات على هذا الرقم، الأحدث أولاً، وحتى المنتهية منها. يوضح كل سطر لمن المحادثة.",
+                  )],
             ]}
           />
           <P>
@@ -285,7 +299,7 @@ const chatting: DocPage = {
           />
           <P>
             {t(
-              <>Team messages are green and show who sent them. Automation messages are grey with an <b>Automation</b> label. A
+              <>Team messages are green and show who sent them. Automation messages are grey with an <b>Automation</b>{" "}label. A
                 patient&apos;s reply to a campaign shows <b>Reply to &ldquo;campaign name&rdquo;</b> above it.</>,
               <>رسائل الفريق خضراء ويظهر فوقها اسم من أرسلها. الرسائل الآلية رمادية وعليها <b>Automation</b>. وإذا ردّ المريض على حملة
                 يظهر فوق رده <b>Reply to &ldquo;اسم الحملة&rdquo;</b>.</>,
@@ -315,14 +329,14 @@ const chatting: DocPage = {
                 ? <>If the chat belongs to someone else, you’re asked once: <b>“This chat is assigned to …”</b>. Click <Ui>Reply anyway</Ui>{" "}
                     to send. The owner sees your reply, and the chat stays theirs.</>
                 : <>While a colleague is online, only they can write in their chat: <Ui>Send</Ui> is off, and a line above the message box
-                    says who has it. If they’re offline and the patient is waiting, your reply takes the chat over. If they’re on a break,
-                    you’re asked first: click <Ui>Reply anyway</Ui>, and the chat stays theirs.</>,
+                    says who has it. If they’re on a break, you’re asked first: click <Ui>Reply anyway</Ui>, and the chat stays theirs. If
+                    they’re offline and the patient is waiting, the patient is in <Ui>Waiting</Ui> and goes to an agent who is online.</>,
               ctx.can("team:supervise")
                 ? <>إذا كانت المحادثة لزميل آخر، يُطلب منك التأكيد مرة واحدة: <b>“This chat is assigned to …”</b>. اضغط <Ui>Reply anyway</Ui>{" "}
                     للإرسال. سيرى صاحب المحادثة ردك، وتبقى المحادثة له.</>
-                : <>طالما الزميل متصل، لا يكتب في محادثته غيره: زر <Ui>Send</Ui> متوقف، وسطر فوق خانة الكتابة يوضح لمن المحادثة. إذا كان غير
-                    متصل والمريض ينتظر، فردك ينقل المحادثة إليك. وإذا كان في استراحة، يُطلب منك التأكيد أولاً: اضغط <Ui>Reply anyway</Ui>{" "}
-                    وتبقى المحادثة له.</>,
+                : <>طالما الزميل متصل، لا يكتب في محادثته غيره: زر <Ui>Send</Ui> متوقف، وسطر فوق خانة الكتابة يوضح لمن المحادثة. إذا كان في
+                    استراحة، يُطلب منك التأكيد أولاً: اضغط <Ui>Reply anyway</Ui> وتبقى المحادثة له. وإذا كان غير متصل والمريض ينتظر، يظهر
+                    المريض في <Ui>Waiting</Ui> ويُسند إلى موظف متصل.</>,
             )}
           </P>
           <P>
@@ -508,32 +522,47 @@ const ownership: DocPage = {
               "لكل محادثة صاحب واحد على الأكثر. أن تكون صاحب المحادثة يعني أن المريض ينتظر ردك أنت.",
             )}
           </Lead>
-          <H>{t("Taking and assigning chats", "استلام المحادثات وإسنادها")}</H>
+          <H>{t("Who gets a chat", "من تُسند إليه المحادثة")}</H>
           <Bullets
             items={[
               t(
-                <><b>Chats are never given out automatically.</b> A patient who needs a person appears in <Ui>Waiting</Ui> for everyone on
-                  the line, until someone replies.</>,
-                <><b>لا تُوزَّع المحادثات تلقائياً.</b> المريض الذي يحتاج إلى موظف يظهر في <Ui>Waiting</Ui> لكل من على الرقم حتى يرد عليه أحد.</>,
+                <><b>Patients are given out automatically.</b> Each one who needs a person goes to one agent who is online, the one with the
+                  fewest patients waiting on them. You get a card with a sound, and the chat is in <Ui>My chats</Ui>. Nobody gets new
+                  patients while they’re on a break or offline.</>,
+                <><b>تُوزَّع المحادثات تلقائياً.</b> كل مريض يحتاج إلى موظف يُسند إلى موظف واحد متصل، من لديه أقل عدد من المرضى المنتظرين.
+                  تصلك بطاقة مع صوت تنبيه وتظهر المحادثة في <Ui>My chats</Ui>. ولا تُسند محادثات جديدة إلى من هو في استراحة أو غير متصل.</>,
               ),
               t(
-                <><b>Your first message makes the chat yours.</b> A message, a file or a template: it moves to your <Ui>My chats</Ui>. If two
+                <><b>Answer within 15 minutes</b> (an admin can change the time). After that, a chat given automatically goes to another
+                  agent who is online. Once you have answered, it stays yours.</>,
+                <><b>رُدّ خلال 15 دقيقة</b> (يمكن لمدير النظام تغيير المدة). بعدها تنتقل المحادثة المسندة تلقائياً إلى موظف آخر متصل. وبعد
+                  أن ترد تبقى لك.</>,
+              ),
+              t(
+                <><b>Supervisors can assign any chat</b> on <Ui>Supervision</Ui>. Until a patient has an agent they are in{" "}
+                  <Ui>Waiting</Ui>: agents see who is there but can’t open the chat.</>,
+                <><b>يمكن للمشرف إسناد أي محادثة</b> من صفحة <Ui>Supervision</Ui>. وحتى يصبح للمريض موظف يبقى في <Ui>Waiting</Ui>: يراه
+                  الموظفون ولا يستطيعون فتح محادثته.</>,
+              ),
+              t(
+                <><b>Writing to someone in Browsing makes the chat yours.</b> Your first message moves it to <Ui>My chats</Ui>. If two
                   people send at the same moment, only the first message goes out; the other person keeps their text and is told who replied,
                   so the patient never gets two answers.</>,
-                <><b>أول رسالة منك تجعل المحادثة لك.</b> رسالة أو ملف أو قالب: تنتقل المحادثة إلى <Ui>My chats</Ui>. وإذا أرسل شخصان في نفس
+                <><b>مراسلة مريض في Browsing تجعل المحادثة لك.</b> أول رسالة منك تنقلها إلى <Ui>My chats</Ui>. وإذا أرسل شخصان في نفس
                   اللحظة، تصل الرسالة الأولى فقط؛ ويبقى نص الآخر في الخانة ويُخبره التطبيق بمن رد، فلا يصل المريض ردّان.</>,
               ),
               t(
-                <><b>Keep as many chats open as you need.</b> Move between them freely; they stay yours until you resolve them, hand them
-                  over, or someone takes over while you’re offline.</>,
-                <><b>افتح أي عدد من المحادثات.</b> تنقّل بينها بحرية؛ تبقى لك حتى تنهيها أو تسلّمها، أو يأخذها زميل وأنت غير متصل.</>,
+                <><b>Keep as many chats open as you need.</b> Move between them freely; the ones you answered stay yours until you
+                  resolve them, hand them over, or go offline while the patient is waiting.</>,
+                <><b>افتح أي عدد من المحادثات.</b> تنقّل بينها بحرية؛ ما رددت عليه يبقى لك حتى تنهيه أو تسلّمه، أو تصبح غير متصل والمريض ينتظر.</>,
               ),
               ctx.can("conversation:assign")
                 ? t(
                     <>The button with the agent’s name in the header (or <b>No agent</b>) gives the chat to a teammate; a dot shows whether
-                      they’re online, on break or offline. <Ui>Let this chat go</Ui> leaves it with no agent.</>,
+                      they’re online, on break or offline. <Ui>Let this chat go</Ui> leaves it with no agent; if the
+                      patient is waiting, another agent gets it.</>,
                     <>الزر الذي عليه اسم الموظف في الأعلى (أو <b>No agent</b>) يعطي المحادثة لزميل؛ وتُظهر النقطة إن كان متصلاً أو في استراحة
-                      أو غير متصل. و <Ui>Let this chat go</Ui> يترك المحادثة بلا موظف.</>,
+                      أو غير متصل. و <Ui>Let this chat go</Ui> يترك المحادثة بلا موظف؛ وإذا كان المريض ينتظر تُسند إلى موظف آخر.</>,
                   )
                 : t(
                     <>Your role can&apos;t reassign chats. The header shows who owns it.</>,
@@ -542,7 +571,7 @@ const ownership: DocPage = {
               ...(ctx.can("conversation:assign") && !ctx.can("team:supervise")
                 ? [t(
                     <>A <b>colleague’s chat</b> is theirs to answer, hand over or follow up. You can read it, and <Ui>Take over</Ui> it only
-                      while they’re on a break or offline. The switch is recorded. If they’re online, ask them or a supervisor.</>,
+                      while they’re away. The switch is recorded. If they’re online, ask them or a supervisor.</>,
                     <><b>محادثة الزميل</b> تخصه هو في الرد والتسليم والمتابعة. يمكنك قراءتها، ويمكنك <Ui>Take over</Ui> (أخذها) فقط إذا كان
                       في استراحة أو غير متصل، ويُسجَّل التغيير. إذا كان متصلاً، اطلب منه أو من المشرف.</>,
                   )]
@@ -571,18 +600,18 @@ const ownership: DocPage = {
           </P>
           <P>
             {t(
-              <>A resolved chat leaves your list and has no agent. If the patient writes again, it reopens in <Ui>Waiting</Ui> for whoever
-                replies first. Waiting on the patient for something? Set a <DocLink to="outcomes">follow-up</DocLink> instead.</>,
-              <>المحادثة المنتهية تخرج من قائمتك ولا يبقى لها موظف. إذا كتب المريض مرة أخرى تعود إلى <Ui>Waiting</Ui> لأول من يرد. تنتظر شيئاً من
+              <>A resolved chat leaves your list and has no agent. If the patient writes again, it opens again and goes to an agent who is
+                online. Waiting on the patient for something? Set a <DocLink to="outcomes">follow-up</DocLink> instead.</>,
+              <>المحادثة المنتهية تخرج من قائمتك ولا يبقى لها موظف. إذا كتب المريض مرة أخرى تُفتح من جديد وتُسند إلى موظف متصل. تنتظر شيئاً من
                 المريض؟ ضع <DocLink to="outcomes">متابعة</DocLink> بدلاً من ذلك.</>,
             )}
           </P>
           <H>{t("End of shift", "نهاية الدوام")}</H>
           <P>
             {t(
-              <>You don’t have to do anything. Once you’re offline, a patient of yours who writes also shows in <Ui>Waiting</Ui>, and the
-                colleague who replies takes the chat. The rest are still in <Ui>My chats</Ui> tomorrow. To pass them all on now:</>,
-              <>لا يلزمك فعل شيء. عندما تصبح غير متصل، يظهر أي مريض لك يكتب في <Ui>Waiting</Ui> أيضاً، والزميل الذي يرد يأخذ المحادثة. والباقي
+              <>You don’t have to do anything. About five minutes after you go offline, patients of yours who are waiting go to agents who
+                are online. The rest are still in <Ui>My chats</Ui> tomorrow. To pass them all on now:</>,
+              <>لا يلزمك فعل شيء. بعد نحو خمس دقائق من عدم اتصالك، ينتقل مرضاك المنتظرون إلى الموظفين المتصلين. والباقي
                 يبقى في <Ui>My chats</Ui> للغد. ولتسليمها كلها الآن:</>,
             )}
           </P>
@@ -867,10 +896,10 @@ const alerts: DocPage = {
         <>
           <Lead>
             {t(
-              <>When a campaign flow needs a person, or a follow-up is due, a card appears in the bottom-right corner with a chime. Up to
+              <>When a chat is given to you, a patient asks for a person, or a follow-up is due, a card appears in the bottom-right corner with a chime. Up to
                 three are shown at a time (one inside a chat). A patient who asked for an agent keeps their card until someone replies or resolves the chat, so you
                 also see it if you log in later. Closing it with X hides it until the page reloads.</>,
-              <>عندما يحتاج رد آلي (Flow) إلى موظف، أو يحين موعد متابعة، تظهر بطاقة في الزاوية السفلية اليمنى مع صوت تنبيه. تظهر حتى
+              <>عندما تُسند إليك محادثة، أو يطلب مريض موظفاً، أو يحين موعد متابعة، تظهر بطاقة في الزاوية السفلية اليمنى مع صوت تنبيه. تظهر حتى
                 ثلاث بطاقات معاً (واحدة داخل المحادثة). بطاقة المريض الذي طلب موظفاً تبقى حتى يرد عليه أحد أو تُغلق المحادثة، فتراها حتى لو سجلت الدخول لاحقاً.
                 زر X يخفيها حتى إعادة تحميل الصفحة.</>,
             )}
@@ -878,16 +907,17 @@ const alerts: DocPage = {
           <Table
             head={[t("Card", "البطاقة"), t("Means", "المعنى")]}
             rows={[
+              [<b key="0">“New chat for you · Name”</b>, t("The chat was given to you, automatically or by a supervisor. The card says why.", "أُسندت المحادثة إليك، تلقائياً أو من المشرف. وتوضح البطاقة السبب.")],
               [<b key="1">“Name wants to talk to an agent”</b>, t("A flow handed the patient over.", "الرد الآلي حوّل المريض إلى موظف.")],
               [<b key="5">“Follow up now · Name”</b>, t("A follow-up you set is due.", "حان موعد متابعة وضعتها.")],
             ]}
           />
           <P>
             {t(
-              <>An alert about an agent’s chat goes only to that agent. With no agent it goes to everyone on the line and says{" "}
-                <b>In Waiting, no agent yet</b>. Alerts from another line offer <Ui>Switch line & open chat</Ui>. Click <Ui>Enable desktop alerts</Ui> to get them even when the tab
+              <>An alert about an agent’s chat goes only to that agent. When nobody is there to answer, it goes to supervisors and admins and
+                says <b>In Waiting, no agent yet</b>. Alerts from another line offer <Ui>Switch line & open chat</Ui>. Click <Ui>Enable desktop alerts</Ui> to get them even when the tab
                 is in the background.</>,
-              <>تنبيه محادثة لها موظف يصل إليه وحده. وإذا لم يكن لها موظف يصل للجميع على الرقم ويظهر فيه <b>In Waiting, no agent yet</b>. وتنبيهات رقم آخر
+              <>تنبيه محادثة لها موظف يصل إليه وحده. وإذا لم يوجد من يرد يصل إلى المشرفين ومديري النظام ويظهر فيه <b>In Waiting, no agent yet</b>. وتنبيهات رقم آخر
                 فيها زر <Ui>Switch line & open chat</Ui> للانتقال إليه. اضغط <Ui>Enable desktop alerts</Ui> لتصلك التنبيهات حتى
                 عندما تكون الصفحة في الخلفية.</>,
             )}

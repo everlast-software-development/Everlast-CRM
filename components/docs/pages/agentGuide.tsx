@@ -11,19 +11,19 @@ import { AnnotatedShot, type Note, type T } from "../guideKit";
 
 const INBOX_NOTES: Note[] = [
   {
-    x: 14.5, y: 18.2, lx: 33, ly: 3.2,
-    label: { en: "Four lists", ar: "أربع قوائم" },
+    x: 20.6, y: 23.9, lx: 30, ly: 3.2,
+    label: { en: "Five lists", ar: "خمس قوائم" },
     more: {
-      en: "Waiting: patients who need a reply and have no agent, or whose agent is offline. My chats: yours. Browsing: patients who only tapped buttons. Follow-ups: the ones you set a date for.",
-      ar: "Waiting: مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل. My chats: محادثاتك. Browsing: مرضى ضغطوا على الأزرار فقط. Follow-ups: من حددت لهم موعد متابعة.",
+      en: "My chats: the patients given to you. Waiting: patients with no agent yet; you can see them but not open them. Browsing: patients who only tapped buttons. Follow-ups: the ones you set a date for. All: every chat on this line.",
+      ar: "My chats: المرضى الذين أُسندوا إليك. Waiting: مرضى ليس لهم موظف بعد؛ تراهم ولا تستطيع فتح محادثاتهم. Browsing: مرضى ضغطوا على الأزرار فقط. Follow-ups: من حددت لهم موعد متابعة. All: كل محادثات هذا الرقم.",
     },
   },
   {
-    x: 16, y: 67.5, lx: 16.5, ly: 80,
+    x: 22, y: 38.5, lx: 36, ly: 47,
     label: { en: "Longest wait first", ar: "الأطول انتظاراً أولاً" },
     more: {
-      en: "Answer from the top. Each row says why they're here (asked for an agent, new, came back) and how long they've waited. A green number means unread messages.",
-      ar: "ابدأ من الأعلى. يوضح كل سطر سبب وجود المريض (طلب موظفاً، جديد، عاد من جديد) ومدة انتظاره. الرقم الأخضر يعني رسائل غير مقروءة.",
+      en: "Under Needs reply, answer from the top: that patient has waited the longest. A green number means unread messages. Patient quiet, lower down, are the ones you already answered.",
+      ar: "تحت Needs reply ابدأ من الأعلى: صاحب المحادثة الأولى هو الأطول انتظاراً. الرقم الأخضر يعني رسائل غير مقروءة. وتحتها Patient quiet: من رددت عليهم بالفعل.",
     },
   },
   {
@@ -67,19 +67,19 @@ const INBOX_NOTES: Note[] = [
     },
   },
   {
-    x: 83.9, y: 11.2, lx: 78, ly: 20,
+    x: 83.7, y: 11, lx: 77, ly: 20,
     label: { en: "Who owns the chat", ar: "صاحب المحادثة" },
     more: {
-      en: "The agent this chat belongs to, or No agent. The first message you send makes the chat yours.",
-      ar: "الموظف المسؤول عن المحادثة، أو No agent. أول رسالة ترسلها تجعل المحادثة لك.",
+      en: "The agent this chat belongs to. Click it to give the chat to a colleague.",
+      ar: "الموظف المسؤول عن المحادثة. اضغط عليه لإعطاء المحادثة لزميل.",
     },
   },
   {
     x: 92, y: 11.2, lx: 89, ly: 29,
     label: { en: "Finished? Resolve", ar: "انتهيت؟ Resolve" },
     more: {
-      en: "The chat leaves your list. If the patient writes again, it comes back to Waiting.",
-      ar: "تخرج المحادثة من قائمتك. وإذا كتب المريض من جديد تعود إلى Waiting.",
+      en: "The chat leaves your list. If the patient writes again, the chat opens again for an agent who is online.",
+      ar: "تخرج المحادثة من قائمتك. وإذا كتب المريض من جديد تُفتح مرة أخرى لموظف متصل.",
     },
   },
   {
@@ -88,6 +88,25 @@ const INBOX_NOTES: Note[] = [
     more: {
       en: "The WhatsApp number you're answering on. Chats on another number are under that number.",
       ar: "رقم واتساب الذي ترد منه. محادثات الأرقام الأخرى تظهر عند اختيار ذلك الرقم.",
+    },
+  },
+];
+
+const WAITING_NOTES: Note[] = [
+  {
+    x: 16.2, y: 71.6, lx: 46, ly: 77,
+    label: { en: "Who is waiting, and why", ar: "من ينتظر ولماذا" },
+    more: {
+      en: "Asked for an agent, New (never answered), Came back (wrote again after their chat was resolved), or their agent is offline. The messages stay hidden.",
+      ar: "طلب موظفاً، أو New (لم يُرد عليه بعد)، أو Came back (كتب من جديد بعد إنهاء محادثته)، أو موظفه غير متصل. أما الرسائل فلا تظهر.",
+    },
+  },
+  {
+    x: 28.4, y: 51.7, lx: 46, ly: 42,
+    label: { en: "How long they've waited", ar: "مدة الانتظار" },
+    more: {
+      en: "The longest wait is first. They are given out in this order.",
+      ar: "الأطول انتظاراً أولاً، وبهذا الترتيب تُوزَّع المحادثات.",
     },
   },
 ];
@@ -146,13 +165,23 @@ const TEXT = {
   screen: { en: "The screen", ar: "الشاشة" },
   answer: { en: "Answering a patient", ar: "الرد على مريض" },
   steps: [
-    { en: "Open Waiting and take the chat at the top: that patient has waited the longest.", ar: "افتح Waiting وابدأ بالمحادثة الأولى: صاحبها هو الأطول انتظاراً." },
+    { en: "Stay Online. Patients are given to you, with a card and a sound, and they show in My chats. Start at the top: that patient has waited the longest.", ar: "ابقَ Online. تُسند إليك المحادثات مع بطاقة وصوت تنبيه، وتظهر في My chats. ابدأ من الأعلى: صاحب المحادثة الأولى هو الأطول انتظاراً." },
     { en: "If they came from a campaign, read the bar at the top of the chat first. It shows every button they tapped and when they asked for an agent.", ar: "إذا جاء المريض من حملة، اقرأ أولاً الشريط أعلى المحادثة. يعرض كل زر ضغط عليه ومتى طلب موظفاً." },
-    { en: "Type your reply and press Send. The chat is now yours and moves to My chats. If a colleague replied a moment before you, yours isn't sent and stays in the box.", ar: "اكتب ردك واضغط Send. أصبحت المحادثة لك وانتقلت إلى My chats. وإذا رد زميل قبلك بلحظة، لا تُرسل رسالتك وتبقى في الخانة." },
+    { en: "Type your reply and press Send. Don't leave a new patient unanswered: after 15 minutes the chat goes to another agent who is online. Once you have answered, it stays yours.", ar: "اكتب ردك واضغط Send. لا تترك مريضاً جديداً بلا رد: بعد 15 دقيقة تنتقل المحادثة إلى موظف آخر متصل. وبعد أن ترد تبقى المحادثة لك." },
     { en: "Go on to the next patient. Keep as many chats open as you need: whoever writes back moves to Needs reply at the top of My chats.", ar: "انتقل إلى المريض التالي. افتح أي عدد من المحادثات: من يرد عليك ينتقل إلى Needs reply أعلى My chats." },
-    { en: "Finished with a patient? Press Resolve in the chat. For several at once, tick them in My chats and press Resolve at the bottom. If one writes again, the chat comes back to Waiting.", ar: "انتهيت مع مريض؟ اضغط Resolve في المحادثة. ولإنهاء عدة محادثات معاً، ضع علامة عليها في My chats واضغط Resolve في الأسفل. وإذا كتب المريض من جديد تعود المحادثة إلى Waiting." },
-    { en: "Nobody waiting? Open Browsing and write to patients who were looking at something you can help with.", ar: "لا أحد ينتظر؟ افتح Browsing وراسل المرضى الذين كانوا يتصفحون شيئاً يمكنك مساعدتهم فيه." },
+    { en: "Finished with a patient? Press Resolve in the chat. For several at once, tick them in My chats and press Resolve at the bottom. If one writes again, the chat opens again for an agent who is online.", ar: "انتهيت مع مريض؟ اضغط Resolve في المحادثة. ولإنهاء عدة محادثات معاً، ضع علامة عليها في My chats واضغط Resolve في الأسفل. وإذا كتب المريض من جديد تُفتح المحادثة مرة أخرى لموظف متصل." },
+    { en: "Nobody waiting for you? Open Browsing and write to patients who were looking at something you can help with. Your first message makes the chat yours.", ar: "لا أحد ينتظر ردك؟ افتح Browsing وراسل المرضى الذين كانوا يتصفحون شيئاً يمكنك مساعدتهم فيه. أول رسالة ترسلها تجعل المحادثة لك." },
   ],
+  breakTitle: { en: "Going on a break?", ar: "ستأخذ استراحة؟" },
+  break: {
+    en: "Click your initials at the bottom left and choose On break. No new patients are given to you until you are Online again.",
+    ar: "اضغط على الأحرف الأولى من اسمك في الأسفل على اليسار واختر On break. لن تُسند إليك محادثات جديدة حتى تعود Online.",
+  },
+  list: { en: "Patients in Waiting", ar: "المرضى في Waiting" },
+  listText: {
+    en: "These patients have no agent yet. You can see who they are, but you can't open their chats. A chat opens for the agent it is given to, automatically or by a supervisor, and then it is in that agent's My chats.",
+    ar: "هؤلاء المرضى ليس لهم موظف بعد. يمكنك رؤية من هم، لكن لا يمكنك فتح محادثاتهم. تُفتح المحادثة للموظف الذي تُسند إليه، تلقائياً أو من المشرف، وتظهر عنده في My chats.",
+  },
   waiting: {
     en: "The timer under a chat shows how long the patient has been waiting for a reply: grey, then amber after 15 minutes, red after 30.",
     ar: "المؤقت تحت المحادثة يوضح مدة انتظار المريض للرد: رمادي، ثم برتقالي بعد 15 دقيقة، ثم أحمر بعد 30 دقيقة.",
@@ -188,6 +217,11 @@ function AgentGuide({ lang }: { lang: Lang }) {
       <H>{t(TEXT.answer)}</H>
       <Steps items={TEXT.steps.map(t)} />
       <Callout tone="tip" title={t(TEXT.waitingTitle)}>{t(TEXT.waiting)}</Callout>
+      <Callout tone="note" title={t(TEXT.breakTitle)}>{t(TEXT.break)}</Callout>
+
+      <H>{t(TEXT.list)}</H>
+      <P>{t(TEXT.listText)}</P>
+      <AnnotatedShot name="guide-waiting" alt="The Waiting tab as an agent sees it" notes={WAITING_NOTES} lang={lang} />
 
       <H>{t(TEXT.saved)}</H>
       <P>{t(TEXT.savedText)}</P>

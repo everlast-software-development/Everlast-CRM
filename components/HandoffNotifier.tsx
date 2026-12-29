@@ -1,12 +1,15 @@
 "use client";
 
-// Alerts the team, whichever line they're viewing, when:
-//   - a flow hands a customer to a person ("Connect me" / an Assign step) —
-//     "flow.handoff";
-//   - a follow-up a chat was set to has fallen due — "follow_up.due", sent only
-//     to the agent responsible for it (every tab, any line).
-// The first goes to every connected user who can reply on that number, on
-// EVERY line they may use — nothing here filters by the active line. Shown as:
+// Alerts this person, whichever line they're viewing, when:
+//   - a patient asks for a person ("Connect me" / an Assign step in a flow) —
+//     "flow.handoff": to the agent whose chat it is, or to supervisors and
+//     admins while there is nobody to answer;
+//   - a chat was given to them — "chat.assigned_to_you": automatically
+//     (Settings → Assigning chats) or by a colleague;
+//   - a follow-up a chat was set to has fallen due — "follow_up.due", to the
+//     agent responsible for it.
+// The server sends each one to the right people only, on every line they use:
+// nothing here filters. Shown as:
 //   - an alert card that stays until dismissed (a waiting customer shouldn't
 //     vanish after five seconds like a toast),
 //   - a short chime,
@@ -14,19 +17,19 @@
 // Opening one switches to its line first when needed.
 //
 // A patient asking for a person is kept by the server until someone answers
-// them, so whoever logs in later gets the card too (and it returns after a
+// them, so the card is there on the next login too (and it returns after a
 // reload). Opening the chat removes the card for that person only; a reply, or
 // resolving the chat, removes it for everyone.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BellRing, CalendarClock, X } from "lucide-react";
+import { BellRing, CalendarClock, MessageCircle, X } from "lucide-react";
 import { apiGetHandoffAlerts, getActiveNumber } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { fmtWhen } from "@/lib/chatOutcome";
-import type { FollowUpDueEvent, HandoffAlert } from "@/types";
+import type { AssignedToYouEvent, FollowUpDueEvent, HandoffAlert } from "@/types";
 
 type Handoff = HandoffAlert;
 
@@ -73,7 +76,19 @@ function handoffTitle(h: Handoff): string {
 
 type Alert =
   | { kind: "handoff"; key: string; at: string; h: Handoff; receivedAt: number }
-  | { kind: "follow_up"; key: string; at: string; f: FollowUpDueEvent };
+  | { kind: "follow_up"; key: string; at: string; f: FollowUpDueEvent }
+  | { kind: "assigned"; key: string; at: string; c: AssignedToYouEvent };
+
+/** "New chat for you · Aisha", or "5 chats for you" when a supervisor gave several. */
+const assignedTitle = (c: AssignedToYouEvent) => (c.count > 1 ? `${c.count} chats for you` : `New chat for you · ${who(c)}`);
+/** Why it came to them. */
+function assignedWhy(c: AssignedToYouEvent): string {
+  if (c.by) return c.count > 1 ? `${c.by} gave you these chats` : `${c.by} gave you this chat`;
+  if (c.reason === "waiting") return "This patient was in Waiting";
+  if (c.reason === "their agent is offline") return "Their agent is offline";
+  if (c.reason === "the first agent didn't answer") return "They have been waiting for an answer";
+  return "This patient is waiting for your reply";
+}
 
 function chime() {
   try {
@@ -121,6 +136,8 @@ export default function HandoffNotifier() {
   // Requests already announced, and those closed with X (until a reload).
   const announced = useRef(new Set<string>());
   const closed = useRef(new Set<string>());
+  // Chats just announced as given to them: their request card needs no second chime.
+  const given = useRef(new Set<number>());
   const meId = me?.id;
 
   const dismiss = useCallback((key: string) => {
@@ -157,11 +174,13 @@ export default function HandoffNotifier() {
 
   // Their chat is on screen, however it was opened: this person has seen it.
   const openChatId = pathname?.match(/^\/chats\/(\d+)/)?.[1];
-  const onScreen = alerts.find((a) => a.kind === "handoff" && String(a.h.conversationId) === openChatId);
+  const onScreen = alerts.find((a) =>
+    (a.kind === "handoff" && String(a.h.conversationId) === openChatId)
+    || (a.kind === "assigned" && a.c.count === 1 && String(a.c.conversationId) === openChatId));
   useEffect(() => {
-    if (!meId || onScreen?.kind !== "handoff") return;
-    const { h, key } = onScreen;
-    saveOpened(meId, requestKey(h));
+    if (!meId || !onScreen) return;
+    if (onScreen.kind === "handoff") saveOpened(meId, requestKey(onScreen.h));
+    const { key } = onScreen;
     const t = setTimeout(() => dismiss(key), 0);
     return () => clearTimeout(t);
   }, [meId, onScreen, dismiss]);
@@ -181,12 +200,13 @@ export default function HandoffNotifier() {
       }
       if (stopped) return;
       const opened = new Set(readOpened(meId));
-      // A colleague's chat isn't raised again for everyone who logs in.
-      const mine = waiting.filter((h) =>
-        (!h.agentId || h.agentId === meId) && !opened.has(requestKey(h)) && !closed.current.has(requestKey(h)));
+      const mine = waiting.filter((h) => !opened.has(requestKey(h)) && !closed.current.has(requestKey(h)));
       const byChat = new Map(waiting.map((h) => [h.conversationId, h]));
       setAlerts((list) => {
+        const mineIds = new Set(mine.map((h) => h.conversationId));
         const kept = list.flatMap((a): Alert[] => {
+          // The request card lasts until someone answers, so it takes over.
+          if (a.kind === "assigned" && a.c.count === 1 && mineIds.has(a.c.conversationId)) return [];
           if (a.kind !== "handoff" || a.receivedAt >= startedAt) return [a];
           const h = byChat.get(a.h.conversationId);
           return h ? [{ ...a, at: h.at, h }] : []; // answered or resolved
@@ -199,7 +219,7 @@ export default function HandoffNotifier() {
       });
       const fresh = mine.filter((h) => !announced.current.has(requestKey(h)));
       fresh.forEach((h) => announced.current.add(requestKey(h)));
-      if (fresh.length) chime(); // once, however many are waiting
+      if (fresh.some((h) => !given.current.has(h.conversationId))) chime(); // once, however many are waiting
     };
     const socket = getSocket();
     sync();
@@ -217,13 +237,16 @@ export default function HandoffNotifier() {
     goTo(f.whatsappNumberId, `/chats/${f.conversationId}`);
   }, [dismiss, goTo]);
 
+  const openAssigned = useCallback((c: AssignedToYouEvent) => {
+    dismiss(`assigned-${c.conversationId}`);
+    goTo(c.whatsappNumberId, `/chats/${c.conversationId}`); // of several, the one waiting longest
+  }, [dismiss, goTo]);
+
   useEffect(() => {
     const socket = getSocket();
     const canNotify = () => typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted";
 
     const onHandoff = (h: Handoff) => {
-      // Everyone who can reply on the line hears it, even when the chat
-      // already has an owner — the card says whose it is.
       push({ kind: "handoff", key: `handoff-${h.conversationId}`, at: h.at, h, receivedAt: Date.now() });
       announced.current.add(requestKey(h));
       chime();
@@ -252,13 +275,45 @@ export default function HandoffNotifier() {
       }
     };
 
+    const onAssigned = (c: AssignedToYouEvent) => {
+      if (c.count === 1) given.current.add(c.conversationId);
+      // Their request card is already up: it now says "Assigned to you", rather
+      // than a second card for the same patient.
+      setAlerts((list) => c.count === 1 && list.some((a) => a.key === `handoff-${c.conversationId}`)
+        ? list.map((a) => (a.kind === "handoff" && a.h.conversationId === c.conversationId ? { ...a, h: { ...a.h, agentId: me?.id ?? null, agentUsername: me?.username ?? null } } : a))
+        : [{ kind: "assigned", key: `assigned-${c.conversationId}`, at: c.at, c }, ...list.filter((a) => a.key !== `assigned-${c.conversationId}`)]);
+      chime();
+      if (canNotify()) {
+        const n = new Notification(assignedTitle(c), {
+          body: [assignedWhy(c), multiLine ? lineLabel(c.whatsappNumberId) : null].filter(Boolean).join(" · "),
+          tag: `assigned-${c.conversationId}`,
+        });
+        n.onclick = () => { window.focus(); openAssigned(c); n.close(); };
+      }
+    };
+
+    // Someone else has it now, or nobody: it is no longer "for you". A request
+    // for a person stays up for supervisors until an agent has it.
+    const onMoved = (p: { conversationId: number; agentId: number | null }) => {
+      if (p.agentId === me?.id) return;
+      given.current.delete(p.conversationId);
+      const gone = (a: Alert) =>
+        (a.kind === "assigned" && a.c.count === 1 && a.c.conversationId === p.conversationId)
+        || (a.kind === "handoff" && p.agentId !== null && a.h.conversationId === p.conversationId);
+      setAlerts((list) => (list.some(gone) ? list.filter((a) => !gone(a)) : list));
+    };
+
     socket.on("flow.handoff", onHandoff);
     socket.on("follow_up.due", onFollowUp);
+    socket.on("chat.assigned_to_you", onAssigned);
+    socket.on("conversation.assigned", onMoved);
     return () => {
       socket.off("flow.handoff", onHandoff);
       socket.off("follow_up.due", onFollowUp);
+      socket.off("chat.assigned_to_you", onAssigned);
+      socket.off("conversation.assigned", onMoved);
     };
-  }, [me, push, openHandoff, openFollowUp, lineLabel, multiLine]);
+  }, [me, push, openHandoff, openFollowUp, openAssigned, lineLabel, multiLine]);
 
   if (alerts.length === 0) return null;
   const maxCards = openChatId ? MAX_CARDS_IN_CHAT : MAX_CARDS;
@@ -309,6 +364,38 @@ export default function HandoffNotifier() {
                   className="flex-1 text-[13px] font-semibold text-white bg-brand hover:opacity-90 rounded-xl py-2"
                 >
                   {otherLine ? "Switch line & open chat" : "Open chat"}
+                </button>
+                {enableDesktop}
+              </div>
+            </div>
+          );
+        }
+
+        if (a.kind === "assigned") {
+          const c = a.c;
+          const otherLine = multiLine && String(c.whatsappNumberId) !== activeNumberId;
+          return (
+            <div key={a.key} className="bg-white rounded-2xl shadow-xl border border-brand/30 overflow-hidden animate-in slide-in-from-bottom-2">
+              <div className="flex items-start gap-3 p-4">
+                <span className="w-9 h-9 rounded-full bg-brand-100 text-brand-fg flex items-center justify-center shrink-0">
+                  <MessageCircle className="w-4.5 h-4.5" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[13px] font-bold text-gray-900 leading-snug break-words">{assignedTitle(c)}</p>
+                  <p className="text-[12px] text-gray-600 mt-0.5">{assignedWhy(c)}</p>
+                  {c.note && <p className="text-[12px] text-gray-800 mt-1 bg-gray-50 rounded-lg px-2 py-1" dir="auto">{c.note}</p>}
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    {fmtTime(c.at)}
+                    {multiLine && <span className={otherLine ? "font-semibold text-amber-700" : undefined}> · {lineLabel(c.whatsappNumberId)}</span>}
+                  </p>
+                </div>
+                <button type="button" onClick={() => dismiss(a.key)} title="Dismiss" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-gray-100 hover:text-gray-600 shrink-0">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2 px-4 pb-3">
+                <button type="button" onClick={() => openAssigned(c)} className="flex-1 text-[13px] font-semibold text-white bg-brand hover:opacity-90 rounded-xl py-2">
+                  {otherLine ? "Switch line & open chat" : c.count > 1 ? "Open the first chat" : "Open chat"}
                 </button>
                 {enableDesktop}
               </div>

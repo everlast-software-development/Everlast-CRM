@@ -613,6 +613,17 @@ export function apiHandOverMine(toUserId: number | null) {
   }, { numberScoped: false });
 }
 
+/**
+ * Supervisor: give the ticked chats to one person. Each carries who had it on
+ * screen: one that moved since stays with its new agent and comes back in `changed`.
+ */
+export function apiSupervisionAssign(agentId: number, chats: { id: number; agentId: number | null }[]) {
+  return apiFetch<{
+    success: boolean;
+    data: { assigned: number[]; changed: number[]; agent: { id: number; name: string | null; username: string } };
+  }>("/api/supervision/assign", { method: "POST", body: JSON.stringify({ agentId, chats }) }, { numberScoped: false });
+}
+
 /** Supervisor: move someone's open chats (they're off, absent…). */
 export function apiSupervisionHandOver(fromUserId: number, toUserId: number | null) {
   return apiFetch<{ success: boolean; data: import("@/types").HandOverResult }>("/api/supervision/hand-over", {
@@ -1071,6 +1082,14 @@ export function apiGetSettings() {
 export function apiSaveQuietHours(value: Omit<import("@/types").QuietHoursSetting, "source">) {
   return apiFetch<{ success: boolean; data: import("@/types").QuietHoursSetting }>(
     "/api/settings/quietHours",
+    { method: "PUT", body: JSON.stringify(value) },
+    { numberScoped: false },
+  );
+}
+
+export function apiSaveChatAssigning(value: import("@/types").ChatAssigningSetting) {
+  return apiFetch<{ success: boolean; data: import("@/types").ChatAssigningSetting }>(
+    "/api/settings/chatAssigning",
     { method: "PUT", body: JSON.stringify(value) },
     { numberScoped: false },
   );

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useEffect, useMemo, useRef, useCallback, useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { ArrowLeft, CheckCircle2, LogOut, MessageSquarePlus } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, LogOut, MessageSquarePlus } from "lucide-react";
 import { NewChatDialog } from "@/components/NewChatDialog";
 import { useConversations } from "@/hooks/useConversations";
 import { disconnectSocket, getSocket } from "@/lib/socket";
@@ -80,25 +80,28 @@ const LIST_WIDTH_KEY = "inbox.listWidth";
 
 // The tabs. Which chat belongs where is decided on the server (the API's
 // utils/chatPlaces.js), the same for everyone and for the Supervision page.
-// Admins never own chats, so they get every chat instead of "My chats".
+// Agents answer the chats given to them and only see who is in Waiting;
+// supervisors give those out. Admins never own chats, so they have no "My chats".
 type Tab = { value: ConversationView; label: string; hint: string };
 const WAITING: Tab = { value: "waiting", label: "Waiting", hint: "Patients who need a person and have nobody" };
-const MINE: Tab = { value: "mine", label: "My chats", hint: "Chats you replied in and haven't resolved" };
+const MINE: Tab = { value: "mine", label: "My chats", hint: "Your patients, until you resolve their chats" };
 const BROWSING: Tab = { value: "browsing", label: "Browsing", hint: "People only tapping buttons: you can offer them something" };
 const FOLLOW_UPS: Tab = { value: "follow_ups", label: "Follow-ups", hint: "Chats with a date to get back to them" };
 const ALL: Tab = { value: "all", label: "All", hint: "Every chat on this line, resolved ones too" };
-const TEAM_TABS = [WAITING, MINE, BROWSING, FOLLOW_UPS];
+const AGENT_TABS = [MINE, WAITING, BROWSING, FOLLOW_UPS, ALL];
+const SUPERVISOR_TABS = [WAITING, MINE, BROWSING, FOLLOW_UPS, ALL];
 const ADMIN_TABS = [WAITING, ALL, BROWSING, FOLLOW_UPS];
 
-// Each tab's number, and how loud it is: patients waiting, and follow-ups due,
-// are work to do now; people browsing are only counted.
-function tabCount(view: ConversationView, counts: ConversationCounts | null): { n: number; tone: string; title: string } {
-  const n = { waiting: counts?.waiting, mine: counts?.mine_needs_reply, browsing: counts?.browsing, follow_ups: counts?.follow_ups_due, all: 0 }[view] ?? 0;
+// Each tab's number, and how loud it is: patients waiting for this person, and
+// follow-ups due, are work to do now; the others are only counted.
+const QUIET = "text-gray-500";
+function tabCount(view: ConversationView, counts: ConversationCounts | null, supervises: boolean): { n: number; tone: string; title: string } {
+  const n = { waiting: counts?.waiting, mine: counts?.mine_needs_reply, browsing: counts?.browsing, follow_ups: counts?.follow_ups_due, all: counts?.all }[view] ?? 0;
   const s = n === 1 ? "" : "s";
-  if (view === "waiting") return { n, tone: "bg-amber-100 text-amber-700", title: `${n} patient${s} waiting` };
+  if (view === "waiting") return { n, tone: supervises ? "bg-amber-100 text-amber-700" : QUIET, title: `${n} patient${s} waiting for an agent` };
   if (view === "mine") return { n, tone: "bg-brand-200 text-brand-fg", title: `${n} of your chats need${n === 1 ? "s" : ""} a reply` };
   if (view === "follow_ups") return { n, tone: "bg-red-500 text-white", title: `${n} follow-up${s} due now` };
-  return { n, tone: "text-gray-400", title: `${n} browsing` };
+  return { n, tone: QUIET, title: view === "all" ? `${n} chat${s} on this line` : `${n} browsing` };
 }
 
 const NO_FILTERS: ChatFilters = {};
@@ -148,7 +151,7 @@ function emptyText(view: ConversationView, searching: boolean, filtered: boolean
   if (searching) return "No chat matches that name or number";
   if (filtered) return "No chat matches these filters";
   if (view === "waiting") return "Nobody is waiting for a reply";
-  if (view === "mine") return "No chats of yours are open. Reply to a patient in Waiting and the chat becomes yours.";
+  if (view === "mine") return "No chats of yours are open. The patients given to you show here.";
   if (view === "browsing") return "Nobody is browsing right now";
   if (view === "follow_ups") return "No follow-ups. Set one with the Follow up button at the top of a chat.";
   return "No conversations found";
@@ -158,8 +161,11 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const toast = useToast();
-  // Agents start with whoever is waiting.
-  const [view, setView] = useState<ConversationView>("waiting");
+  const { ready: userReady, can, me } = useCurrentUser();
+  const supervises = can("team:supervise");
+  // Agents start with their own chats, supervisors with whoever is waiting.
+  const [picked, setView] = useState<ConversationView | null>(null);
+  const view: ConversationView = picked ?? (supervises ? "waiting" : "mine");
   const [filters, setFilters] = useState<{ waiting: ChatFilters; browsing: ChatFilters }>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
   const [search, setSearch] = useState("");
   // My chats: the ones ticked to resolve.
@@ -181,7 +187,6 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  const { ready: userReady, can, me } = useCurrentUser();
   const canUseInbox = can("conversation:write");
   // The "+" beside Inbox: add a contact and open their chat (like WhatsApp Web's new chat).
   const canAddContact = can("contact:write");
@@ -316,7 +321,11 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
     applyWidth(LIST_DEFAULT_WIDTH);
   }, [applyWidth]);
 
-  const tabs = me?.role === "ADMIN" ? ADMIN_TABS : TEAM_TABS;
+  const tabs = me?.role === "ADMIN" ? ADMIN_TABS : supervises ? SUPERVISOR_TABS : AGENT_TABS;
+  // Shown over Browsing: the patients this person has to see to first.
+  const urgent = supervises
+    ? { tab: WAITING, n: counts?.waiting ?? 0, text: "waiting" }
+    : { tab: MINE, n: counts?.mine_needs_reply ?? 0, text: "waiting for your reply" };
 
   // On mobile: show sidebar when no conversation is open, show main otherwise
   const sidebarVisible = !activeId;
@@ -400,10 +409,16 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
           </div>
 
           {/* Views (server-side) */}
-          <div role="tablist" aria-label="Inbox view" className="flex flex-wrap gap-x-2.5 gap-y-1.5 pl-4 pr-2 mb-3 border-b border-gray-100">
+          {/* A grid, as in Supervision: every tab and its number shows, however narrow the list. */}
+          <div
+            role="tablist"
+            aria-label="Inbox view"
+            className="grid gap-1 px-3 pb-2.5 mb-3 border-b border-gray-100"
+            style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${tabs.length === 4 ? 140 : 96}px, 1fr))` }}
+          >
             {tabs.map((v) => {
               const active = view === v.value && !searching;
-              const { n, tone, title } = tabCount(v.value, counts);
+              const { n, tone, title } = tabCount(v.value, counts, supervises);
               return (
                 <button
                   key={v.value}
@@ -412,14 +427,14 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
                   aria-selected={active}
                   title={v.hint}
                   onClick={() => openTab(v.value)}
-                  className={`shrink-0 flex items-center gap-1 pb-2 -mb-px border-b-2 text-[12.5px] transition-colors cursor-pointer ${
-                    active ? "border-brand text-brand-fg font-semibold" : "border-transparent text-gray-500 hover:text-gray-700"
+                  className={`min-w-0 flex items-center justify-between gap-1 rounded-lg px-1.5 py-1.5 text-[12.5px] transition-colors cursor-pointer ${
+                    active ? "bg-brand-100 text-brand-fg font-semibold" : "text-gray-600 hover:bg-gray-50"
                   }`}
                 >
-                  {v.label}
+                  <span className="truncate">{v.label}</span>
                   {n > 0 && (
-                    <span title={title} className={`min-w-[18px] h-[18px] rounded-full text-[10.5px] font-semibold flex items-center justify-center tabular-nums ${v.value === "browsing" ? "" : "px-1"} ${tone}`}>
-                      {n > 999 ? "999+" : n}
+                    <span title={title} className={`shrink-0 h-[18px] rounded-full text-[11px] font-semibold flex items-center justify-center tabular-nums ${tone === QUIET ? "" : "min-w-[18px] px-1"} ${tone}`}>
+                      {n.toLocaleString("en-US")}
                     </span>
                   )}
                 </button>
@@ -438,16 +453,24 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
             </div>
           )}
 
+          {/* Agents can't open these: said once, above the list. */}
+          {view === "waiting" && !searching && !supervises && (
+            <p className="mx-4 mb-3 flex items-start gap-2 rounded-xl bg-gray-50 px-3 py-2 text-[12px] leading-snug text-gray-500">
+              <Lock className="w-3.5 h-3.5 mt-px shrink-0" />
+              You can see who is waiting. A chat opens for the agent it is given to, in their My chats.
+            </p>
+          )}
+
           {/* Offering something to people browsing never hides who is waiting. */}
-          {view === "browsing" && !searching && !!counts?.waiting && (
+          {view === "browsing" && !searching && urgent.n > 0 && (
             <button
               type="button"
-              onClick={() => openTab("waiting")}
+              onClick={() => openTab(urgent.tab.value)}
               className="mx-4 mb-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-[13px] font-semibold text-amber-800 hover:bg-amber-100 cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
-              {counts.waiting} {counts.waiting === 1 ? "patient" : "patients"} waiting
-              <span className="ml-auto font-normal text-amber-700">Back to Waiting</span>
+              {urgent.n} {urgent.n === 1 ? "patient" : "patients"} {urgent.text}
+              <span className="ml-auto shrink-0 font-normal text-amber-700">Back to {urgent.tab.label}</span>
             </button>
           )}
 

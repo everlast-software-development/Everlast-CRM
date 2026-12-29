@@ -10,7 +10,7 @@ const supervision: DocPage = {
   group: GROUP,
   icon: Eye,
   description: "Who's waiting, what every agent is doing, every chat",
-  keywords: "supervision kpi waiting sla response time agent board not resolved browsing dropped halfway asked for an agent journey hand over",
+  keywords: "supervision kpi waiting sla response time agent board not resolved browsing dropped halfway asked for an agent journey hand over assign tick",
   visible: (ctx) => ctx.can("team:supervise"),
   body: (ctx) => (
     <>
@@ -42,7 +42,7 @@ const supervision: DocPage = {
         own card too, with no chats on it: admins reply without taking a chat.
       </P>
       <P>
-        To move someone&apos;s open chats to a colleague, or leave them with no agent, use <Ui>Hand over …&apos;s chats…</Ui> on their
+        To move someone&apos;s open chats to a colleague, or to whoever is online, use <Ui>Hand over …&apos;s chats…</Ui> on their
         card. You can&apos;t hand over your own work this way (use your status menu), and supervisors
         can&apos;t hand over an admin&apos;s.
       </P>
@@ -53,10 +53,13 @@ const supervision: DocPage = {
             row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
           <>Filters under the tabs narrow <Ui>Waiting</Ui> (asked for an agent, new, came back, how long they’ve waited, campaign, closing
             soon) and <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
+          <><b>Give chats to an agent:</b> tick them (the box above the list ticks every chat shown), press <Ui>Assign</Ui> and choose who.
+            They get an alert. A chat that went to someone else a moment earlier stays there, and you’re told. Agents can’t open the chats
+            in Waiting, so anyone the app hasn’t given out is waiting for you.</>,
           <>Click a row for the detail: <b>Patient journey</b> (the campaign, each button they tapped with its time, when they asked for an
             agent, and who answered), latest messages, response timeline, flow progress, notes and history, with{" "}
             <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,
-          <>To reassign a chat or add a note, it must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,
+          <>To change the agent of the open chat or add a note, it must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,
           <>Filters, the open chat and the selected agent are kept in the address, so you can bookmark or share a view.</>,
         ]}
       />

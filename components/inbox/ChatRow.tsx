@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarClock, Clock, Hourglass, MousePointerClick } from "lucide-react";
+import type { ReactNode } from "react";
+import { CalendarClock, Clock, Hourglass, Lock, MousePointerClick } from "lucide-react";
 import type { ConversationView } from "@/types";
 import { WINDOW_MS, isWindowClosed, windowRemainingMs } from "@/lib/messagingWindow";
 import {
@@ -28,6 +29,14 @@ function formatTime(iso: string): string {
   return d.toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+// The row's content: a link to the chat, or only information when the chat is in
+// Waiting and this person can't open it.
+function RowBody({ href, locked, className, children }: { href: string; locked: boolean; className: string; children: ReactNode }) {
+  return locked
+    ? <div className={className} title="In Waiting. The chat opens for the agent it is given to.">{children}</div>
+    : <Link href={href} className={className}>{children}</Link>;
+}
+
 /** One chat in the inbox list: what matters depends on the tab it's in. */
 export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }: {
   chat: InboxConversation;
@@ -41,17 +50,18 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
 }) {
   const id = String(c.id ?? c._id);
   const browsing = view === "browsing";
-  // People who only tap buttons aren't unread work.
-  const unread = isOpen || browsing ? 0 : c.unreadCount;
+  const locked = !!c.locked;
+  // People who only tap buttons aren't unread work, nor is a chat someone else will get.
+  const unread = isOpen || browsing || locked ? 0 : c.unreadCount;
   const displayName = c.customer?.name || c.customer?.phone || "Unknown";
   const windowClosed = isWindowClosed(c.lastCustomerMessageAt, now);
   const waiting = !!c.awaitingReplySince && c.status !== "RESOLVED";
   const waitingMs = waiting ? now - new Date(c.awaitingReplySince!).getTime() : null;
   const leftMs = windowRemainingMs(c.lastCustomerMessageAt, now);
-  const closingSoon = waiting && leftMs > 0 && leftMs <= CLOSING_SOON_MS;
-  // A closed window only matters where someone has to write: a list of finished
-  // or browsing chats would otherwise be red from top to bottom.
-  const alarm = windowClosed && (waiting || view === "follow_ups");
+  const closingSoon = (waiting || browsing) && leftMs > 0 && leftMs <= CLOSING_SOON_MS;
+  // Red where someone still has to write to them; a list of finished chats
+  // would otherwise be red from top to bottom.
+  const alarm = windowClosed && (waiting || browsing || view === "follow_ups");
 
   // Only a follow-up shows; legacy Booked / Not interested / No answer rows read as none.
   const outcome = activeOutcome(c.outcome);
@@ -64,19 +74,20 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
   const lastBy = c.lastSenderType === "BOT" ? "⚡ " : c.lastSenderType === "AGENT" ? (c.assignedAgent && !mine ? "Team: " : "You: ") : "";
   const tapped = browsing ? c.lastTap ?? null : view === "mine" ? tapSinceReply(c) : null;
   const time = browsing ? c.lastTapAt ?? c.browsingAt ?? c.lastMessageAt : c.lastMessageAt;
-  const reason = view === "waiting" ? waitingReason(c) : null;
+  const inWaiting = view === "waiting" || locked;
+  const reason = inWaiting ? waitingReason(c) : null;
 
   return (
     <div
       className={`group relative flex border-b border-gray-100 transition-colors ${
-        isOpen ? "bg-brand-100" : alarm ? "bg-red-50 hover:bg-red-100/70" : unread > 0 ? "bg-white hover:bg-brand-50" : "bg-white hover:bg-gray-50"
+        isOpen ? "bg-brand-100" : locked ? "bg-white" : alarm ? "bg-red-50 hover:bg-red-100/70" : unread > 0 ? "bg-white hover:bg-brand-50" : "bg-white hover:bg-gray-50"
       }`}
     >
       {/* Left rail: open chat or unread */}
       <span
         aria-hidden
         className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full ${
-          isOpen ? "bg-brand" : alarm ? "bg-red-500" : unread > 0 ? "bg-brand/70" : "bg-transparent"
+          isOpen ? "bg-brand" : alarm && !locked ? "bg-red-500" : unread > 0 ? "bg-brand/70" : "bg-transparent"
         }`}
       />
       {onSelect && (
@@ -90,7 +101,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
           />
         </label>
       )}
-      <Link href={`/chats/${id}`} className={`flex flex-1 min-w-0 gap-3 py-2.5 pr-4 ${onSelect ? "pl-2" : "pl-4"}`}>
+      <RowBody href={`/chats/${id}`} locked={locked} className={`flex flex-1 min-w-0 gap-3 py-2.5 pr-4 ${onSelect ? "pl-2" : "pl-4"}`}>
         <span className={`w-10 h-10 mt-0.5 rounded-full flex items-center justify-center font-bold text-[12px] shrink-0 ${
           unread > 0 || isOpen ? "bg-brand-200 text-brand-strong" : "bg-[#EEF1EF] text-gray-500"
         }`}>
@@ -116,7 +127,12 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
 
           {/* What they tapped (browsing), or the last message */}
           <div className="flex justify-between items-center gap-2 mt-0.5">
-            {browsing && tapped ? (
+            {locked ? (
+              <span className="min-w-0 flex items-center gap-1 text-[13px] text-gray-400">
+                <Lock className="w-3 h-3 shrink-0" />
+                <span className="truncate">Waiting for an agent</span>
+              </span>
+            ) : browsing && tapped ? (
               <span className="min-w-0 flex items-center gap-1 text-[13px] text-gray-700">
                 <MousePointerClick className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                 <span className="bidi-line truncate">{tapped}</span>
@@ -135,8 +151,8 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 mt-1.5 min-h-[20px]">
-            {view === "waiting" && c.assignedAgent && (
-              <span className={`${CHIP} max-w-[170px] truncate bg-gray-100 text-gray-700 border-gray-200`} title="Reply and the chat becomes yours">
+            {inWaiting && c.assignedAgent && (
+              <span className={`${CHIP} max-w-[170px] truncate bg-gray-100 text-gray-700 border-gray-200`} title={`${personName(c.assignedAgent)} had this chat`}>
                 {personName(c.assignedAgent)} is offline
               </span>
             )}
@@ -166,7 +182,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
                 {OUTCOME_LABEL[outcome]}
               </span>
             )}
-            {view === "all" && (c.assignedAgent ? (
+            {view === "all" && !locked && (c.assignedAgent ? (
               <span className={`${CHIP} max-w-[150px] truncate ${mine ? "bg-brand-100 text-brand-fg border-brand-200" : "bg-gray-100 text-gray-600 border-gray-200"}`}>
                 {mine ? "You" : personName(c.assignedAgent)}{ownerAway ? " · offline" : ""}
               </span>
@@ -176,7 +192,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
             {c.aiActiveAt && !c.assignedAgent && c.status !== "RESOLVED" && (
               <span title="The store's AI is answering" className="text-[10.5px] font-semibold text-teal-700">AI answering</span>
             )}
-            {windowClosed && !browsing && (
+            {windowClosed && (
               <span
                 title="24-hour window closed: only templates can be sent"
                 className={`${CHIP} inline-flex items-center gap-1 ${alarm ? "text-red-700 bg-red-100 border-red-300" : "text-gray-500 bg-gray-50 border-gray-200"}`}
@@ -184,7 +200,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
                 <Clock className="w-3 h-3" /> Window closed
               </span>
             )}
-            {browsing && !windowClosed && (
+            {browsing && !windowClosed && !closingSoon && (
               <span title="Still inside the 24-hour window: no template needed" className={`${CHIP} text-emerald-700 bg-emerald-50 border-emerald-200`}>Can write now</span>
             )}
             {closingSoon && (
@@ -202,7 +218,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
             )}
           </div>
         </div>
-      </Link>
+      </RowBody>
     </div>
   );
 }

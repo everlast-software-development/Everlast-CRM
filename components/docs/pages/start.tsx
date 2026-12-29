@@ -11,8 +11,8 @@ const notAgent = (ctx: DocCtx) => ctx.role !== "AGENT";
 // What each role is for, in one line — shown on the welcome page.
 const ROLE_PURPOSE = {
   ADMIN: "You run the workspace: you see everything, approve campaigns, manage the team, WhatsApp lines and settings.",
-  SUPERVISOR: "You answer patients like an agent, and you also watch the whole team: who is waiting, response times and reports.",
-  AGENT: "You answer the patients in Waiting, keep your own chats moving, and resolve them when you're finished.",
+  SUPERVISOR: "You watch the whole team: who is waiting, who answers them, response times and reports. You can assign any chat, and answer patients too.",
+  AGENT: "You answer the patients given to you in My chats, and resolve each chat when you're finished.",
   MARKETING: "You build audiences, templates and campaigns, and send or schedule them. You don't see patient chats.",
   DIRECTOR: "You follow how the clinic is doing: dashboards, reports, the team's performance, campaign results, and each flow with its responses. Everything is read-only.",
 } as const;
@@ -50,11 +50,11 @@ const welcome: DocPage = {
         <Bullets items={[
             <><b>WhatsApp lines.</b> The clinic has several WhatsApp numbers. Each one is a line. The inbox, templates, campaigns and stats
               all follow the line picked in the top-right switcher.</>,
-            <><b>Conversations.</b> One per patient per line. A patient who needs a person shows in <Ui>Waiting</Ui>, and the
-              first agent to reply has the chat until they resolve it.</>,
+            <><b>Conversations.</b> One per patient per line. A patient who needs a person is given to an agent who is
+              online, who has the chat until they resolve it. With nobody online, the patient is in <Ui>Waiting</Ui>.</>,
             <><b>Follow-ups.</b> When the team needs to get back to a patient, the agent sets a follow-up on the chat. It comes back as a
               reminder when due, and is cancelled automatically if the patient writes first.</>,
-            <><b>Campaigns.</b> Approved WhatsApp templates sent to an audience (a list or a segment), within safety limits: quiet hours,
+            <><b>Campaigns.</b>{" "}Approved WhatsApp templates sent to an audience (a list or a segment), within safety limits: quiet hours,
               a frequency cap, opt-outs and the number&apos;s quality.</>,
           ]} />
         <Shot name="inbox" alt="The inbox with demo conversations" caption="The inbox. Screenshots in this guide use demo data on a demo line." />
@@ -157,8 +157,8 @@ const navigation: DocPage = {
         <>
           <H>Alerts</H>
           <P>
-            Important events pop up as cards in the bottom-right corner, with a soft chime: a patient asking for a person, or a
-            follow-up that&apos;s due. They stay until you dismiss them.
+            Important events pop up as cards in the bottom-right corner, with a soft chime: a chat given to you, a patient asking for a
+            person, or a follow-up that&apos;s due. They stay until you dismiss them.
             Click <Ui>Enable desktop alerts</Ui> on a card to get them even when the tab is in the background. See{" "}
             <DocLink to="alerts">Hand-off alerts</DocLink>.
           </P>
@@ -276,10 +276,10 @@ const account: DocPage = {
               <P>
                 {t(
                   <>Your status is under your name in the left menu: click your initials at the bottom to open it. Click the status to switch between <Ui>Online</Ui> and <Ui>On break</Ui>.{" "}
-                    <b>Offline is automatic</b>: about a minute after you close the app. While you&apos;re offline, your
-                    patients who write also show in Waiting, so a colleague can answer them.</>,
+                    <b>Offline is automatic</b>: about a minute after you close the app. New patients are given to you only
+                    while you’re Online. If you’re offline, your waiting patients go to a colleague who is online.</>,
                   <>تظهر حالتك تحت اسمك في القائمة اليسرى: اضغط على الأحرف الأولى من اسمك في الأسفل لفتحها. اضغط على الحالة للتبديل بين <Ui>Online</Ui> (متاح) و <Ui>On break</Ui> (في استراحة).{" "}
-                    <b>Offline يحدث تلقائياً</b>: بعد دقيقة تقريباً من إغلاق التطبيق. وأنت غير متصل، يظهر مرضاك الذين يكتبون في Waiting أيضاً ليرد عليهم زميل.</>,
+                    <b>Offline يحدث تلقائياً</b>: بعد دقيقة تقريباً من إغلاق التطبيق. تُسند إليك المحادثات الجديدة فقط وأنت Online. وعندما تكون غير متصل ينتقل مرضاك المنتظرون إلى زميل متصل.</>,
                 )}
               </P>
               <Shot name="agent-status-menu" alt={t("The status menu in the left menu", "قائمة الحالة في القائمة اليسرى")} />
@@ -308,7 +308,7 @@ const account: DocPage = {
               <H>{t("Signing out", "تسجيل الخروج")}</H>
               <P>
                 {t(
-                  <>Click <Ui>Sign out</Ui> at the bottom of the left sidebar. It also sets you offline. A session lasts 8 hours; after
+                  <>Click <Ui>Sign out</Ui>{" "}at the bottom of the left sidebar. It also sets you offline. A session lasts 8 hours; after
                     that you&apos;re asked to sign in again.</>,
                   <>اضغط <Ui>Sign out</Ui> أسفل القائمة الجانبية اليسرى، وسيتم تحويل حالتك إلى Offline أيضاً. تستمر الجلسة 8 ساعات،
                     بعدها يُطلب منك تسجيل الدخول مرة أخرى.</>,

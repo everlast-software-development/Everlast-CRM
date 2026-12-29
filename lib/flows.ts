@@ -143,7 +143,7 @@ export function previewOf(node: { type: FlowNodeType; data: FlowNodeData }): str
     case "tag":
       return d.tag ? `Adds “${d.tag}”` : "No tag yet";
     case "assign":
-      return "To Waiting: the first agent to reply takes it";
+      return "To an online agent, or to Waiting if there is none";
     case "end":
       return d.text || "Ends silently";
   }

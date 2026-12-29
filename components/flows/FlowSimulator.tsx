@@ -207,7 +207,7 @@ export function FlowSimulator({
           break;
         case "assign":
           if (d.text) out.push({ kind: "bot", text: say(d.text) });
-          out.push({ kind: "event", text: "Handed to the team — the chat would now be in Waiting, and the first agent to reply takes it. Automation stops; older buttons now go to the agent too.", tone: "end" });
+          out.push({ kind: "event", text: "Handed to the team — the chat would now go to an online agent, or to Waiting if there is none. Automation stops; older buttons now go to the agent too.", tone: "end" });
           handedOffRef.current = true;
           return null;
         case "end":

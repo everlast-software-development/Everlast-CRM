@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, FileText, MessagesSquare, MonitorPlay, RefreshCw } from "lucide-react";
-import { apiGetSupervisionConversations, apiGetSupervisionCounts, apiGetSupervisionFilterOptions, apiGetSupervisionOverview } from "@/lib/api";
+import { apiGetSupervisionConversations, apiGetSupervisionCounts, apiGetSupervisionFilterOptions, apiGetSupervisionOverview, apiSupervisionAssign } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import { homePathFor } from "@/lib/permissions";
 import type { ChatFilters, SupervisionConversation, SupervisionFilter, SupervisionOverview } from "@/types";
@@ -18,6 +18,7 @@ import { KpiStrip } from "@/components/supervision/KpiStrip";
 import { AgentBoard, type AgentFilter } from "@/components/supervision/AgentBoard";
 import { ConversationList, FILTER_TABS } from "@/components/supervision/ConversationList";
 import { ConversationDetail } from "@/components/supervision/ConversationDetail";
+import { HandOverDialog } from "@/components/HandOverDialog";
 import { personName } from "@/components/supervision/format";
 
 // ── Supervision ───────────────────────────────────────────────────────────────
@@ -34,6 +35,7 @@ import { personName } from "@/components/supervision/format";
 // and the URL is what brings the supervisor straight back to the same chat.
 
 const NO_FILTERS: ChatFilters = {};
+const NONE: ReadonlySet<number> = new Set();
 const PAGE = 30;
 const POLL_MS = 15_000;
 const DEBOUNCE_MS = 800;
@@ -90,6 +92,7 @@ function SupervisionScreen() {
   const params = useSearchParams();
   const toast = useToast();
   const { numbers } = useActiveNumber();
+  const { can } = useCurrentUser();
 
   // ── Selection (mirrored to the URL) ──
   const [filter, setFilter] = useState<SupervisionFilter>(() => {
@@ -279,6 +282,37 @@ function SupervisionScreen() {
     }
   }, [loadingMore, listKey, filter, activeFilters, days, agentFilter, numberId, query, toast]);
 
+  // ── Giving chats out by hand ──
+  // The ticked patients, on this list only: another tab or filter starts again.
+  const [picks, setPicks] = useState<{ key: string; ids: ReadonlySet<number> }>({ key: "", ids: NONE });
+  const [assigning, setAssigning] = useState(false);
+  const ticked = picks.key === listKey ? picks.ids : NONE;
+  const tick = (ids: number[], on: boolean) => {
+    const next = new Set(ticked);
+    for (const id of ids) if (on) next.add(id); else next.delete(id);
+    setPicks({ key: listKey, ids: next });
+  };
+  // One that left the list meanwhile (answered, given automatically) isn't among them.
+  const chosen = (rows ?? []).filter((r) => ticked.has(r.id) && r.status !== "RESOLVED");
+
+  async function assignChosen(agentId: number): Promise<string | null> {
+    // A patient on two lines goes to one person, unless a colleague has the other chat.
+    const chats = chosen.flatMap((r) => [r, ...r.otherChats.filter((o) => !o.assignedAgent || o.assignedAgent.id === r.assignedAgent?.id)]);
+    try {
+      const { data } = await apiSupervisionAssign(agentId, chats.map((c) => ({ id: c.id, agentId: c.assignedAgent?.id ?? null })));
+      const [done, moved] = [data.assigned.length, data.changed.length];
+      if (done) toast.success(`${done} chat${done === 1 ? "" : "s"} given to ${personName(data.agent)}`);
+      if (moved) toast.info(`${moved} chat${moved === 1 ? " had" : "s had"} just gone to someone else, so ${moved === 1 ? "it stays" : "they stay"} there.`);
+      if (!done && !moved) toast.info(`${personName(data.agent)} already has ${chosen.length === 1 ? "this chat" : "these chats"}.`);
+      setAssigning(false);
+      setPicks({ key: "", ids: NONE });
+      refreshNow();
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "Couldn't assign the chats";
+    }
+  }
+
   // ── Derived ──
   const agentLabel = useMemo(() => {
     if (agentFilter === null) return null;
@@ -378,6 +412,28 @@ function SupervisionScreen() {
           </div>
         </div>
 
+        {assigning && chosen.length > 0 && (
+          <HandOverDialog
+            title={`Assign ${chosen.length} ${chosen.length === 1 ? "chat" : "chats"}`}
+            intro="They get an alert, and the chats move to their My chats."
+            heading="Give to"
+            excludeUserId={null}
+            allowNobody={false}
+            detail={(id) => {
+              const n = overview?.agents.find((a) => a.id === id)?.waiting;
+              return n ? `${n} waiting` : null;
+            }}
+            // Agents first, online ones with the fewest patients waiting on top.
+            rank={(u) => {
+              const a = overview?.agents.find((x) => x.id === u.id);
+              return (a?.role === "AGENT" ? 0 : 1e6) + (u.status === "ONLINE" ? 0 : u.status === "ON_BREAK" ? 1e4 : 2e4) + (a?.waiting ?? 0);
+            }}
+            confirmLabel="Assign"
+            onCancel={() => setAssigning(false)}
+            onConfirm={(id) => (id ? assignChosen(id) : Promise.resolve("Choose who to give them to"))}
+          />
+        )}
+
         <KpiStrip overview={overview} loading={!overview} filter={filter} onFilter={pickFilter} />
 
         <AgentBoard overview={overview} loading={!overview} agentFilter={agentFilter} onAgentFilter={pickAgent} now={now} onHandedOver={refreshNow} />
@@ -408,6 +464,10 @@ function SupervisionScreen() {
                 now={now}
                 scopeLabel={agentLabel}
                 filtered={filtered}
+                showLine={numbers.length > 1 && !numberId}
+                ticked={ticked}
+                onTick={tick}
+                onAssign={can("conversation:assign") ? () => setAssigning(true) : undefined}
                 filterBar={filterPlace && (
                   <ChatFilterBar
                     place={filterPlace}

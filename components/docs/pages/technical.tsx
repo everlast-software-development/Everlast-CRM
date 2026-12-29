@@ -66,7 +66,7 @@ const architecture: DocPage = {
       />
       <H>Permissions</H>
       <P>
-        Roles map to permissions in <Code>config/permissions.js</Code> on the API, which is the single source of truth. The server
+        Roles map to permissions in <Code>config/permissions.js</Code>{" "}on the API, which is the single source of truth. The server
         returns the user&apos;s permission list on sign-in and from <Code>/api/users/me</Code>. The frontend only uses it to decide
         what to <i>show</i> (<Code>useCurrentUser().can()</Code>); every route enforces it on the server.
       </P>
@@ -114,6 +114,7 @@ const integrations: DocPage = {
           ["Webhook recovery", "Every minute (+ 03:17 daily prune)", "Re-handles unfinished webhook deliveries"],
           ["Number quality watch", "Every 30 min + at start", "Reads each line's quality; may pause campaigns and alert admins"],
           ["Follow-up reminders", "Every 5 min", "Sends one reminder per due follow-up"],
+          ["Assigning chats", "Every minute", "Gives patients in Waiting to agents online, one each, and moves the ones whose agent left or didn't answer in time"],
         ]}
       />
       <Callout tone="warn" title="Run one API instance">
@@ -132,6 +133,7 @@ const integrations: DocPage = {
         <Code>message.*</Code> (created, status_updated, media_ready, reaction, deleted) · <Code>conversation.*</Code> (created, updated,
         assigned, status_changed, outcome, note) · <Code>campaign.*</Code> (submitted, approved, rejected, started, progress, paused,
         completed, cancelled, replied) · <Code>follow_up.due</Code> · <Code>flow.handoff</Code> ·{" "}
+        <Code>chat.assigned_to_you</Code> ·{" "}
         <Code>template.status_changed</Code> · <Code>number.quality_changed</Code> · <Code>settings.changed</Code> · <Code>typing.*</Code>.
       </P>
     </>

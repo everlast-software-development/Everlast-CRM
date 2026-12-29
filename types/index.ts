@@ -48,6 +48,9 @@ export interface Conversation {
   lastMessageAt: string | null;
   lastSenderType: "CUSTOMER" | "AGENT" | "BOT" | null;
   lastCustomerMessageAt?: string | null;
+  // In Waiting, and not for the person asking to open: they see who waits and
+  // how long, without the messages (the API's utils/chatPlaces.js).
+  locked?: boolean;
 }
 
 export interface QuotedMessage {
@@ -793,6 +796,8 @@ export interface ChatFilterOptions {
 }
 
 export interface ConversationCounts {
+  /** Every chat on the line, resolved ones too. */
+  all: number;
   /** Patients who need a person and have no agent, or whose agent is offline. */
   waiting: number;
   mine: number;
@@ -1151,8 +1156,16 @@ export interface AiAssistantSetting {
   maxGatherSeconds?: number;
 }
 
+/** Settings → Assigning chats (the API's utils/autoAssign.js). */
+export interface ChatAssigningSetting {
+  enabled: boolean;
+  /** Minutes an agent has to answer a chat given automatically; 0 = no limit. */
+  replyWithinMinutes: number;
+}
+
 export interface WorkspaceSettings {
   quietHours: QuietHoursSetting;
+  chatAssigning: ChatAssigningSetting;
   campaignSafety: CampaignSafetySetting;
   testPhones: TestPhonesSetting;
   aiAssistant?: AiAssistantSetting;
@@ -2029,6 +2042,23 @@ export interface AppointmentSearchResult {
 
 // A patient who asked for a person: the "flow.handoff" event, and
 // GET /api/conversations/handoff-alerts.
+/** "chat.assigned_to_you": a chat was given to this person, by the app or by a colleague. */
+export interface AssignedToYouEvent {
+  conversationId: number;
+  whatsappNumberId: number;
+  customerName: string | null;
+  customerPhone: string;
+  /** "new message", "waiting", "their agent is offline", "the first agent didn't answer", "by hand"… */
+  reason: string;
+  /** What the patient needs, when it is known (the AI's summary). */
+  note: string | null;
+  /** Who gave it to them, when a person did. */
+  by: string | null;
+  /** How many chats were given together; the event is about the first. */
+  count: number;
+  at: string;
+}
+
 export interface HandoffAlert {
   conversationId: number;
   whatsappNumberId: number;

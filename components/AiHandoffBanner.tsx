@@ -74,7 +74,7 @@ export function AiHandoffBanner({ conversationId, handedOffAt, assignee }: {
           <p className={`text-[12px] mt-1 font-medium ${assignee ? "text-gray-600" : "text-amber-700"}`}>
             {assignee
               ? `${assignee.name || assignee.username} has this chat.`
-              : "In Waiting. The first agent to reply takes the chat."}
+              : "In Waiting. No agent has this chat yet."}
           </p>
         </div>
         <button type="button" onClick={dismiss} title="Dismiss" aria-label="Dismiss" className="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:bg-white hover:text-gray-600 shrink-0 cursor-pointer">

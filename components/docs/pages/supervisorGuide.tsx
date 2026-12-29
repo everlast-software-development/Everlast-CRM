@@ -15,8 +15,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 13, y: 25, lx: 12, ly: 33.2,
     label: { en: "Waiting", ar: "Waiting" },
     more: {
-      en: "Patients who need a reply and have no agent, or whose agent is offline: how many are over 30 minutes, and the longest wait. This is the list agents work from.",
-      ar: "مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل: كم منهم تجاوز 30 دقيقة، وأطول مدة انتظار. هذه هي القائمة التي يعمل منها الموظفون.",
+      en: "Patients who need a reply and have no agent, or whose agent is offline: how many are over 30 minutes, and the longest wait. Agents see these patients but can't open them: the app gives them out, or you do.",
+      ar: "مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل: كم منهم تجاوز 30 دقيقة، وأطول مدة انتظار. يراهم الموظفون ولا يستطيعون فتح محادثاتهم: يوزعهم التطبيق أو توزعهم أنت.",
     },
   },
   {
@@ -77,6 +77,33 @@ const SUPERVISION_NOTES: Note[] = [
   },
 ];
 
+const ASSIGN_NOTES: Note[] = [
+  {
+    x: 7.9, y: 57, lx: 20, ly: 80,
+    label: { en: "Tick the chats", ar: "ضع علامة على المحادثات" },
+    more: {
+      en: "One, several, or all of them with the box above the list.",
+      ar: "محادثة واحدة أو أكثر، أو كلها من المربع أعلى القائمة.",
+    },
+  },
+  {
+    x: 62.8, y: 41.3, lx: 78, ly: 36,
+    label: { en: "Choose the agent", ar: "اختر الموظف" },
+    more: {
+      en: "The dot shows who is online. The number is how many patients are already waiting on them.",
+      ar: "النقطة توضح من هو متصل. والرقم هو عدد المرضى الذين ينتظرون رده الآن.",
+    },
+  },
+  {
+    x: 62.9, y: 68.7, lx: 78, ly: 74,
+    label: { en: "Assign", ar: "Assign" },
+    more: {
+      en: "The agent gets a card with a sound, and the chats move to their My chats.",
+      ar: "تصل إلى الموظف بطاقة مع صوت تنبيه، وتنتقل المحادثات إلى My chats عنده.",
+    },
+  },
+];
+
 const REASSIGN_NOTES: Note[] = [
   {
     x: 43.5, y: 51.8, lx: 62, ly: 46,
@@ -125,8 +152,8 @@ const HANDOVER_NOTES: Note[] = [
     x: 38.4, y: 42.3, lx: 22, ly: 29.6,
     label: { en: "No one for now", ar: "No one for now" },
     more: {
-      en: "Their chats have no agent. Patients still waiting go to Waiting, and the first agent to reply takes each chat.",
-      ar: "تصبح محادثاته بلا موظف. المرضى الذين ما زالوا ينتظرون يظهرون في Waiting، وأول موظف يرد يأخذ المحادثة.",
+      en: "Their chats have no agent. Patients still waiting are given to agents who are online, or stay in Waiting if there is nobody.",
+      ar: "تصبح محادثاته بلا موظف. المرضى الذين ما زالوا ينتظرون يُسندون إلى الموظفين المتصلين، أو يبقون في Waiting إن لم يوجد أحد.",
     },
   },
   {
@@ -325,15 +352,29 @@ const TEXT = {
   },
   who: { en: "Who answers whom", ar: "من يرد على من" },
   whoText: {
-    en: "Nobody is given chats. The first agent to send a message gets the chat, and it stays with them until they resolve it. Watch two things: Waiting should stay short, and To resolve on each card shows who forgets to resolve finished chats.",
-    ar: "لا تُوزَّع المحادثات على أحد. أول موظف يرسل رسالة يأخذ المحادثة وتبقى معه حتى ينهيها. راقب أمرين: أن تبقى قائمة Waiting قصيرة، ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
+    en: "A patient who needs a person is given to one agent who is online: the one with the fewest patients waiting on them. If that agent doesn't answer within 15 minutes, or goes offline, the patient goes to another agent. Whoever answers keeps the chat until they resolve it. You are never given chats automatically.",
+    ar: "المريض الذي يحتاج إلى موظف يُسند إلى موظف واحد متصل: من لديه أقل عدد من المرضى المنتظرين. إذا لم يرد خلال 15 دقيقة، أو أصبح غير متصل، ينتقل المريض إلى موظف آخر. ومن يرد تبقى المحادثة معه حتى ينهيها. لا تُسند إليك أي محادثة تلقائياً.",
+  },
+  watch: {
+    en: "Watch two things. Waiting should stay short: patients stay there when no agent is online, or when they last wrote more than 24 hours ago, and those need you. And To resolve on each card shows who forgets to resolve finished chats.",
+    ar: "راقب أمرين. أن تبقى قائمة Waiting قصيرة: يبقى فيها المرضى عندما لا يوجد موظف متصل، أو عندما تكون آخر رسالة منهم قبل أكثر من 24 ساعة، وهؤلاء يحتاجون إليك. ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
+  },
+  assign: { en: "Giving chats to an agent yourself", ar: "إسناد المحادثات إلى موظف بنفسك" },
+  assignSteps: [
+    { en: "On Supervision, open Waiting, or any other list, and tick the chats.", ar: "في صفحة Supervision افتح Waiting أو أي قائمة أخرى، وضع علامة على المحادثات." },
+    { en: "Press Assign at the bottom of the list and choose the agent.", ar: "اضغط Assign أسفل القائمة واختر الموظف." },
+    { en: "Press Assign.", ar: "اضغط Assign." },
+  ],
+  assignNote: {
+    en: "A chat you assign isn't moved because of a slow answer. If a chat went to someone else a moment before you pressed Assign, it stays with them and you are told.",
+    ar: "المحادثة التي تُسندها بنفسك لا تُنقل بسبب تأخر الرد. وإذا انتقلت محادثة إلى موظف آخر قبل أن تضغط Assign بلحظة، تبقى معه ويخبرك التطبيق.",
   },
   journeyTitle: { en: "What the patient did first", ar: "ماذا فعل المريض أولاً" },
   journey: {
     en: "Open a chat of someone who came from a campaign: Patient journey lists the campaign, every button they tapped with its time, when they asked for an agent, and who answered after how long.",
     ar: "افتح محادثة مريض جاء من حملة: يعرض قسم Patient journey الحملة، وكل زر ضغط عليه ووقته، ومتى طلب موظفاً، ومن رد عليه وبعد كم من الوقت.",
   },
-  move: { en: "Moving a chat to someone else", ar: "نقل محادثة إلى موظف آخر" },
+  move: { en: "Moving one chat you are reading", ar: "نقل المحادثة التي تقرأها" },
   moveSteps: [
     { en: "On Supervision, click the chat in the list. It opens on the right.", ar: "في صفحة Supervision اضغط على المحادثة في القائمة، فتظهر على اليمين." },
     { en: "Click the owner's name.", ar: "اضغط على اسم صاحب المحادثة." },
@@ -346,8 +387,8 @@ const TEXT = {
   },
   handover: { en: "Handing over someone's chats", ar: "تسليم محادثات موظف" },
   handoverText: {
-    en: "At the end of a normal shift you don't need this: once an agent is offline, their waiting patients show in Waiting by themselves. Use it when someone is away for longer, to move all their open chats in one go.",
-    ar: "لا تحتاج هذا في نهاية الدوام العادي: عندما يصبح الموظف غير متصل يظهر مرضاه المنتظرون في Waiting تلقائياً. استخدمه عندما يغيب الموظف مدة أطول، لنقل كل محادثاته المفتوحة دفعة واحدة.",
+    en: "At the end of a normal shift you don't need this: about five minutes after an agent goes offline, their waiting patients go to agents who are online. Use it when someone is away for longer, to move all their open chats in one go.",
+    ar: "لا تحتاج هذا في نهاية الدوام العادي: بعد نحو خمس دقائق من عدم اتصال الموظف ينتقل مرضاه المنتظرون إلى الموظفين المتصلين. استخدمه عندما يغيب الموظف مدة أطول، لنقل كل محادثاته المفتوحة دفعة واحدة.",
   },
   handoverSteps: [
     { en: "On their card on Supervision, click the ⇄ button.", ar: "في بطاقة الموظف في صفحة Supervision اضغط على زر ⇄." },
@@ -411,7 +452,13 @@ function SupervisorGuide({ lang }: { lang: Lang }) {
       <Callout tone="tip" title={t(TEXT.targetTitle)}>{t(TEXT.target)}</Callout>
       <H>{t(TEXT.who)}</H>
       <P>{t(TEXT.whoText)}</P>
+      <P>{t(TEXT.watch)}</P>
       <Callout tone="note" title={t(TEXT.journeyTitle)}>{t(TEXT.journey)}</Callout>
+
+      <H>{t(TEXT.assign)}</H>
+      <Steps items={TEXT.assignSteps.map(t)} />
+      <AnnotatedShot name="guide-sup-assign" alt="Two chats ticked on Supervision and the dialog to choose an agent" notes={ASSIGN_NOTES} lang={lang} />
+      <P>{t(TEXT.assignNote)}</P>
 
       <H>{t(TEXT.move)}</H>
       <Steps items={TEXT.moveSteps.map(t)} />
@@ -449,8 +496,8 @@ const supervisorGuide: DocPage = {
   label: "Supervisor guide · دليل المشرف",
   group: "Getting started",
   icon: ShieldCheck,
-  description: "Supervision, moving chats, patient-care templates and saved replies, in English and Arabic",
-  keywords: "supervisor quick start arabic عربي مشرف supervision team hand over reassign templates patient messages saved replies reports",
+  description: "Supervision, assigning and moving chats, patient-care templates and saved replies, in English and Arabic",
+  keywords: "supervisor quick start arabic عربي مشرف supervision team assign hand over reassign templates patient messages saved replies reports",
   // Supervisors' own page; admins see it by previewing the Supervisor role.
   visible: (ctx) => ctx.can("team:supervise", "conversation:assign", "template:write_utility") && !ctx.can("settings:write"),
   body: () => <Bilingual>{(_t, lang) => <SupervisorGuide lang={lang} />}</Bilingual>,

@@ -279,7 +279,7 @@ const flows: DocPage = {
     <>
       <Who roles={rolesWith("campaign:write")} />
       <Lead>
-        A <b>flow</b> answers patients who tap a campaign&apos;s buttons. It can send information, ask questions, tag the patient and
+        A <b>flow</b>{" "}answers patients who tap a campaign&apos;s buttons. It can send information, ask questions, tag the patient and
         hand them to the team. Open <b>Flows</b> in the sidebar.
       </Lead>
       <Shot name="flows" alt="The Flows list" />
@@ -309,7 +309,7 @@ const flows: DocPage = {
           ["Carousel template", "An approved carousel template (paid per send)"],
           ["Question", "Asks something and saves the answer (text, date, number, phone or email); asks again if it doesn't fit"],
           ["Tag", "Adds a tag to the patient"],
-          ["Hand to agent", "Stops the automation and puts the patient in the inbox's Waiting tab, with every button they tapped. The first agent to reply takes the chat"],
+          ["Hand to agent", "Stops the automation and gives the chat to an agent who is online, with every button the patient tapped. With nobody online, the patient is in Waiting"],
           ["End", "An optional closing message, then stop"],
         ]}
       />

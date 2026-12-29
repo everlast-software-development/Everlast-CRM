@@ -106,7 +106,7 @@ export function MyStatusMenu({ roleLabel, menuClassName = "left-0 bottom-7" }: {
       {handOver && (
         <HandOverDialog
           title="Hand over my chats"
-          intro="Your open chats go to a colleague, or to no one for now: whoever replies first takes each chat."
+          intro="Your open chats go to a colleague, or to no one for now: patients still waiting are then given to agents who are online."
           heading="Hand them to"
           excludeUserId={me?.id ?? null}
           confirmLabel="Hand over"

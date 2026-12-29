@@ -1,4 +1,4 @@
-import { MoonStar, Smartphone, Users } from "lucide-react";
+import { MoonStar, Shuffle, Smartphone, Users } from "lucide-react";
 import { rolesWith, type DocPage } from "../model";
 import { Bullets, Callout, Code, DocLink, H, Lead, P, Shot, Steps, Table, Ui, Who } from "../primitives";
 
@@ -30,7 +30,7 @@ const users: DocPage = {
       <Table
         head={["Action", "Notes"]}
         rows={[
-          [<Ui key="e">Edit</Ui>, "Change name or role. You can't change your own role. Moving someone off the inbox (to Marketing) leaves their open chats with no agent and signs them out."],
+          [<Ui key="e">Edit</Ui>, "Change name or role. You can't change your own role. Moving someone off the inbox (to Marketing) takes their open chats off them and signs them out."],
           [<Ui key="r">Reset password</Ui>, "At least 8 characters. Signs them out everywhere."],
           [<Ui key="d">Deactivate…</Ui>, "For someone who left. Signs them out at once and hands over their open chats. Their history stays under their name. Reactivate reverses it."],
           [<Ui key="x">Delete</Ui>, "Only for accounts with no history. If they have chats or replies, delete is refused and you're offered Deactivate instead."],
@@ -86,6 +86,45 @@ const numbers: DocPage = {
   ),
 };
 
+const assigning: DocPage = {
+  key: "assigning-chats",
+  label: "Assigning chats",
+  group: GROUP,
+  icon: Shuffle,
+  description: "Who gets a patient who needs a person",
+  keywords: "assign automatic chats agents online waiting minutes unanswered settings",
+  visible: (ctx) => ctx.can("settings:write"),
+  body: () => (
+    <>
+      <Lead>
+        Patients who need a person are given to agents automatically. Change it in <b>Settings → Assigning chats</b>. It applies to every
+        line.
+      </Lead>
+      <Shot name="settings-assigning" alt="Settings, Assigning chats" />
+      <Table
+        head={["Setting", "What it does", "Default"]}
+        rows={[
+          ["Give patients to agents automatically", "On: each patient goes to one agent who is online. Off: patients stay in Waiting until a supervisor assigns them on Supervision", "On"],
+          ["Time to answer", "A chat given automatically and still unanswered after this many minutes goes to another agent who is online (0–240; 0 = never)", "15 minutes"],
+        ]}
+      />
+      <H>Who gets the next patient</H>
+      <Bullets
+        items={[
+          <>The agent who is <b>Online</b> with the fewest patients waiting on them. When several are level, they take turns. Chats they
+            answered but haven’t resolved don’t count.</>,
+          <>Never an agent on a break or offline, a supervisor or an admin.</>,
+          <>With nobody online, patients stay in <Ui>Waiting</Ui>. When agents come online they get one each, the longest wait first, and
+            the next one as they answer.</>,
+          <>If an agent is offline for five minutes, the patients waiting on them go to someone who is online.</>,
+          <>Patients who last wrote more than 24 hours ago aren’t given out: only a template can be sent to them. A supervisor assigns or
+            resolves them.</>,
+        ]}
+      />
+    </>
+  ),
+};
+
 const workspace: DocPage = {
   key: "workspace-settings",
   label: "Quiet hours & safety",
@@ -124,4 +163,4 @@ const workspace: DocPage = {
   ),
 };
 
-export const adminPages: DocPage[] = [users, numbers, workspace];
+export const adminPages: DocPage[] = [users, numbers, assigning, workspace];
