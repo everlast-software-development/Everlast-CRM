@@ -6,6 +6,7 @@ import { AlertTriangle, BellRing, CalendarClock, CheckCircle2, Eye, Loader2, Sen
 import {
   apiGetAppointmentReminder,
   apiPreviewAppointmentReminder,
+  apiResetAppointmentReminder,
   apiRunAppointmentReminder,
   apiSaveAppointmentReminder,
 } from "@/lib/api";
@@ -329,6 +330,8 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
   const [preview, setPreview] = useState<AppointmentReminderPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [single, setSingle] = useState<{ id: string; name: string; phone: string | null; time: string } | null>(null);
+  // The reminder an admin is about to reset, so it can be sent again.
+  const [resetting, setResetting] = useState<{ reminderId: number; name: string; phone: string | null; time: string } | null>(null);
   const [sending, setSending] = useState(false);
   const ready = !!page.settings.templateId;
 
@@ -341,6 +344,21 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
       toast.error(errorMessage(e, "Couldn't read the appointments."));
     } finally {
       setLoading(false);
+    }
+  }
+  async function reset() {
+    if (!resetting || !preview) return;
+    setSending(true);
+    try {
+      await apiResetAppointmentReminder(resetting.reminderId);
+      toast.success("Reset. You can send it again now.");
+      setResetting(null);
+      setPreview((await apiPreviewAppointmentReminder(preview.date, preview.kind)).data);
+      onSent();
+    } catch (e) {
+      toast.error(errorMessage(e, "Couldn't reset it."));
+    } finally {
+      setSending(false);
     }
   }
   async function send() {
@@ -360,7 +378,7 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
   }
 
   return (
-    <SectionCard title="Try it on one appointment" description="See who would get the reminder for a day's appointments, and when — then send it to one row to test. Each appointment gets each send (48h, 24h) once at most.">
+    <SectionCard title="Try it on one appointment" description="See who would get the reminder for a day's appointments, and when — then send it to one row to test. Each appointment gets each send (48h, 24h) once at most, unless you reset it here.">
       <div className="flex flex-wrap items-end gap-2">
         <label className="block">
           <span className={labelCls}>Appointments on</span>
@@ -383,7 +401,7 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
             <span className="font-semibold text-gray-800">
               {preview.date} · {page.kinds.find((k) => k.key === preview.kind)?.label}: {preview.toSend} would get it {preview.mode === "test" && <span className="font-normal text-gray-500">(test mode)</span>}
             </span>
-            <button type="button" onClick={() => { setPreview(null); setSingle(null); }} className="text-[12px] text-gray-500 hover:underline cursor-pointer">Hide</button>
+            <button type="button" onClick={() => { setPreview(null); setSingle(null); setResetting(null); }} className="text-[12px] text-gray-500 hover:underline cursor-pointer">Hide</button>
           </div>
           {single && (
             <div className="mx-3.5 my-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 flex flex-wrap items-center gap-2">
@@ -393,6 +411,16 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
               </span>
               <button type="button" onClick={send} disabled={sending} className={primaryBtnCls}>{sending && <Loader2 className="w-4 h-4 animate-spin" />} Send</button>
               <button type="button" onClick={() => setSingle(null)} disabled={sending} className={secondaryBtnCls}>Cancel</button>
+            </div>
+          )}
+          {resetting && (
+            <div className="mx-3.5 my-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[13px] text-amber-900 flex flex-wrap items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
+              <span className="flex-1 min-w-[200px]">
+                Reset the reminder ({page.kinds.find((k) => k.key === preview.kind)?.label.toLowerCase()}) of <b dir="auto">{resetting.name || "this patient"}</b> ({resetting.phone}) for the {resetting.time} appointment on {preview.date}? Nothing is sent now. If you send it again and the first one arrived, the patient gets the same message twice.
+              </span>
+              <button type="button" onClick={reset} disabled={sending} className={primaryBtnCls}>{sending && <Loader2 className="w-4 h-4 animate-spin" />} Reset</button>
+              <button type="button" onClick={() => setResetting(null)} disabled={sending} className={secondaryBtnCls}>Cancel</button>
             </div>
           )}
           <div className="max-h-96 overflow-y-auto">
@@ -419,8 +447,13 @@ function TestPanel({ page, dirty, onSent }: { page: AppointmentReminderPage; dir
                     <td className="px-3 py-1.5 whitespace-nowrap">{r.send ? <span className="text-emerald-700 font-semibold">Will get it</span> : <span className="text-gray-400">{r.skip}</span>}</td>
                     <td className="px-3 py-1.5 text-right whitespace-nowrap">
                       {r.phone && !r.already && (
-                        <button type="button" onClick={() => setSingle({ id: r.id, name: r.name, phone: r.phone, time: r.time })} className="text-[12px] font-semibold text-brand-fg hover:underline cursor-pointer">
+                        <button type="button" onClick={() => { setResetting(null); setSingle({ id: r.id, name: r.name, phone: r.phone, time: r.time }); }} className="text-[12px] font-semibold text-brand-fg hover:underline cursor-pointer">
                           Send to this one
+                        </button>
+                      )}
+                      {r.already && r.reminderId && (
+                        <button type="button" onClick={() => { setSingle(null); setResetting({ reminderId: r.reminderId!, name: r.name, phone: r.phone, time: r.time }); }} className="text-[12px] font-semibold text-amber-700 hover:underline cursor-pointer">
+                          Reset
                         </button>
                       )}
                     </td>

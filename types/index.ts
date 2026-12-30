@@ -2009,7 +2009,8 @@ export interface AppointmentReminderRow {
   customerId: number;
   conversationId: number | null;
   phone: string;
-  status: "SENDING" | "SENT" | "FAILED" | "SKIPPED";
+  /** RESET = an admin let it be sent again, by hand. */
+  status: "SENDING" | "SENT" | "FAILED" | "SKIPPED" | "RESET";
   /** What Meta last reported (the reminder isn't saved in a chat). */
   deliveryStatus?: "SENT" | "DELIVERED" | "READ" | "FAILED" | null;
   error: string | null;
@@ -2034,7 +2035,7 @@ export interface AppointmentReminderPreview {
   kind: ReminderKind;
   mode: "test" | "live";
   toSend: number;
-  rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null; already: string | null; dueAt: string }[];
+  rows: { id: string; name: string; phone: string | null; time: string; session: string | null; status: string; values: string[]; send: boolean; skip: string | null; already: string | null; reminderId: number | null; dueAt: string }[];
 }
 
 /** GET /api/appointments/search — one person's appointments across all dates. */

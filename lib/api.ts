@@ -1356,7 +1356,11 @@ export function apiSaveAppointmentReminder(body: Partial<import("@/types").Appoi
 export function apiPreviewAppointmentReminder(date: string, kind: import("@/types").ReminderKind) {
   return apiFetch<{ success: boolean; data: import("@/types").AppointmentReminderPreview }>("/api/automations/appointment-reminder/preview", { method: "POST", body: JSON.stringify({ date, kind }) }, { numberScoped: false });
 }
-/** Send one chosen appointment's reminder now, to test. Never twice per appointment. */
+/** Let a reminder be sent once more, by hand. Sends nothing. */
+export function apiResetAppointmentReminder(id: number) {
+  return apiFetch<{ success: boolean; data: { id: number; status: "RESET" } }>(`/api/automations/appointment-reminder/${id}/reset`, { method: "POST" }, { numberScoped: false });
+}
+/** Send one chosen appointment's reminder now, to test. Never twice per appointment, unless reset. */
 export function apiRunAppointmentReminder(body: { date: string; kind: import("@/types").ReminderKind; appointmentId: string }) {
   return apiFetch<{ success: boolean; data: { date: string; kind: string; mode: string; sent: number; failed: number; skipped: number; considered: number } }>("/api/automations/appointment-reminder/run", { method: "POST", body: JSON.stringify(body) }, { numberScoped: false });
 }
