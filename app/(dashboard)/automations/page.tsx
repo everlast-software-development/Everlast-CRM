@@ -19,7 +19,7 @@ import type { AppointmentReminderPage, AppointmentReminderPreview, AppointmentRe
 // Automated messages (admins): messages the CRM sends by itself. For now the
 // appointment reminder: ONE Utility template, sent 48 hours and/or 24 hours
 // before each "Confirmed - D" appointment in Dok32 (only the timing differs). A
-// patient's Confirm is shown here and on Appointments; Reschedule goes to an agent
+// patient's Confirm makes it "Confirmed - W" in Dok32; Reschedule goes to an agent
 // (the API's utils/appointmentReminder.js).
 
 const TZ = "Asia/Dubai";
@@ -91,7 +91,7 @@ export default function AutomationsPage() {
 
         <SectionCard
           title="Appointment reminder"
-          description="One reminder message, sent 48 hours and/or 24 hours before each appointment marked “Confirmed - D” in Dok32 (one per phone). A reminder due in quiet hours (21:00–09:00) goes earlier. When the patient taps Confirm, it shows here and on Appointments; the appointment stays “Confirmed - D” in Dok32."
+          description="One reminder message, sent 48 hours and/or 24 hours before each appointment marked “Confirmed - D” in Dok32 (one per phone). A reminder due in quiet hours (21:00–09:00) goes earlier. When the patient taps Confirm, the appointment becomes “Confirmed - W” in Dok32; Reschedule goes to an agent."
         >
           <div className="space-y-6">
             {/* Who + line */}
@@ -225,7 +225,7 @@ export default function AutomationsPage() {
               <label className="block">
                 <span className={labelCls}>Reply after Confirm</span>
                 <textarea value={draft.confirmReply} onChange={(e) => set({ confirmReply: e.target.value })} rows={4} dir="auto" className={inputCls} />
-                <span className="block text-[11.5px] text-gray-400 mt-1">The appointment stays “Confirmed - D” in Dok32.</span>
+                <span className="block text-[11.5px] text-gray-400 mt-1">The appointment becomes “Confirmed - W” in Dok32.</span>
               </label>
               <label className="block">
                 <span className={labelCls}>Reply after Reschedule</span>
