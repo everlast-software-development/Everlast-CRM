@@ -94,7 +94,7 @@ const INBOX_NOTES: Note[] = [
 
 const WAITING_NOTES: Note[] = [
   {
-    x: 16.2, y: 71.6, lx: 46, ly: 77,
+    x: 16.4, y: 61.7, lx: 46, ly: 72,
     label: { en: "Who is waiting, and why", ar: "من ينتظر ولماذا" },
     more: {
       en: "Asked for an agent, New (never answered), Came back (wrote again after their chat was resolved), or their agent is offline. The messages stay hidden.",
@@ -105,8 +105,8 @@ const WAITING_NOTES: Note[] = [
     x: 28.4, y: 51.7, lx: 46, ly: 42,
     label: { en: "How long they've waited", ar: "مدة الانتظار" },
     more: {
-      en: "The longest wait is first. They are given out in this order.",
-      ar: "الأطول انتظاراً أولاً، وبهذا الترتيب تُوزَّع المحادثات.",
+      en: "The newest is at the top. They are given out the other way round: whoever has waited longest goes first.",
+      ar: "الأحدث في الأعلى. أما التوزيع فبالعكس: من انتظر أطول يُسند أولاً.",
     },
   },
 ];

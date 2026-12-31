@@ -7,7 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { waitingReason } from "@/lib/chatOutcome";
 import { isWindowClosed } from "@/lib/messagingWindow";
 import { FlowChip, NumberChip, OutcomeChip, WaitChip } from "./chips";
-import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, personName, timeAgo } from "./format";
+import { WAIT_WARN_MINUTES, formatPhone, initials, messagePreview, patientName, personName, shortName, timeAgo } from "./format";
 
 // The same places as the inbox's tabs, for the whole team.
 export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
@@ -21,7 +21,7 @@ export const FILTER_TABS: { value: SupervisionFilter; label: string }[] = [
 ];
 
 const EMPTY: Record<SupervisionFilter, { title: string; sub: string }> = {
-  waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here for 24 hours." },
+  waiting: { title: "Nobody is waiting.", sub: "Patients who need a person and have no agent, or whose agent is offline, show here until they are answered or resolved." },
   after_24h: { title: "Nobody was missed.", sub: "Patients nobody answered within 24 hours show here. Only a template can be sent to them." },
   with_agents: { title: "No open chats with agents.", sub: "Chats an agent has, until they resolve them, show here." },
   browsing: { title: "Nobody is browsing.", sub: "People who only tapped buttons, and were answered by a flow, show here." },
@@ -69,8 +69,10 @@ function Row({
   const browsing = filter === "browsing";
   // Too late to write to them without a template.
   const needsPerson = filter === "waiting" || filter === "after_24h";
-  const windowClosed = (browsing || filter === "after_24h") && isWindowClosed(c.lastCustomerMessageAt, now);
+  const windowClosed = (browsing || needsPerson) && isWindowClosed(c.lastCustomerMessageAt, now);
   const reason = needsPerson ? waitingReason(c) : null;
+  // These two lists are in the order the patients wrote, so that is the time shown.
+  const at = (needsPerson && c.lastCustomerMessageAt) || c.lastMessageAt;
   // People who only tap buttons aren't unread work.
   const unread = browsing ? 0 : c.unreadCount;
   const preview = c.lastMessage ? messagePreview({ messageType: null, content: c.lastMessage }) : "";
@@ -124,7 +126,7 @@ function Row({
             {c.customer.name && <span dir="ltr" className="inline-block text-[11.5px] text-gray-400 mx-1.5">{formatPhone(c.customer.phone)}</span>}
           </span>
           <span className={`text-[11px] shrink-0 tabular-nums ${late ? "text-red-600 font-semibold" : "text-gray-400"}`}>
-            {c.lastMessageAt ? timeAgo(c.lastMessageAt, now) : "—"}
+            {at ? timeAgo(at, now) : "—"}
           </span>
         </div>
 
@@ -154,9 +156,10 @@ function Row({
           </span>
         </div>
 
-        {/* State: why they wait, follow-up, flow, notes · line, owner */}
-        <div className="flex items-center gap-1.5 mt-1.5 min-h-[20px]">
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+        {/* State: why they wait, follow-up, flow, notes · line, owner (on a second
+            line when they don't fit beside each other) */}
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1.5 min-h-[20px]">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
             {reason && (
               <span className={`${REASON_CHIP} ${reason === "Asked for an agent" ? "bg-violet-50 text-violet-700 border-violet-200" : "bg-gray-50 text-gray-600 border-gray-200"}`}>
                 {reason}
@@ -180,6 +183,7 @@ function Row({
               </span>
             )}
           </div>
+          <div className="ml-auto flex items-center gap-1.5 min-w-0 max-w-full">
           {showLine && <NumberChip label={c.whatsappNumber.label} />}
           {c.otherChats.length > 0 && (
             <span
@@ -192,14 +196,15 @@ function Row({
           {c.assignedAgent ? (
             <span
               title={`Assigned to ${personName(c.assignedAgent)}`}
-              className="shrink-0 max-w-[140px] truncate text-[11px] font-semibold text-gray-700"
+              className="min-w-0 max-w-[160px] truncate text-[11px] font-semibold text-gray-700"
             >
-              {personName(c.assignedAgent)}
+              {shortName(c.assignedAgent)}
               {c.assignedAgent.status === "OFFLINE" && <span className="font-medium text-amber-700"> · offline</span>}
             </span>
           ) : c.status !== "RESOLVED" && !browsing ? (
             <span className="text-[10.5px] font-medium text-amber-600 shrink-0">No agent</span>
           ) : null}
+          </div>
         </div>
       </div>
       </button>

@@ -25,10 +25,10 @@ const inbox: DocPage = {
           <Lead>
             {t(
               ctx.can("team:supervise")
-                ? "The inbox opens on Waiting: the patients who need a person and have none, the longest wait first. Click a chat to open it on the right."
+                ? "The inbox opens on Waiting: the patients who need a person and have none, the newest first. Click a chat to open it on the right."
                 : "The inbox opens on My chats: the patients given to you, the longest wait first. Click a chat to open it on the right.",
               ctx.can("team:supervise")
-                ? "يفتح صندوق المحادثات على تبويب Waiting: المرضى الذين يحتاجون إلى موظف وليس لهم أحد، الأطول انتظاراً أولاً. اضغط على أي محادثة لفتحها على اليمين."
+                ? "يفتح صندوق المحادثات على تبويب Waiting: المرضى الذين يحتاجون إلى موظف وليس لهم أحد، الأحدث أولاً. اضغط على أي محادثة لفتحها على اليمين."
                 : "يفتح صندوق المحادثات على تبويب My chats: المرضى الذين أُسندوا إليك، الأطول انتظاراً أولاً. اضغط على أي محادثة لفتحها على اليمين.",
             )}
           </Lead>
@@ -38,11 +38,11 @@ const inbox: DocPage = {
             head={[t("Tab", "التبويب"), t("Shows", "يعرض")]}
             rows={[
               [<Ui key="t">Waiting</Ui>, t(
-                `Patients who need a reply and have no agent, or whose agent is offline, and who last wrote less than 24 hours ago. The longest wait is first. ${ctx.can("team:supervise")
-                  ? "Agents see this list but can't open the chats: assign them on Supervision."
+                `Patients who need a reply and have no agent, or whose agent is offline${ctx.can("team:supervise") ? "" : ", and who last wrote less than 24 hours ago"}. The newest is first. ${ctx.can("team:supervise")
+                  ? "The ones past 24 hours are here too, marked Window closed. Agents see this list without those, and can't open the chats: assign them on Supervision."
                   : "You can see who they are, but the chats open only for the agent they are given to."}`,
-                `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل، وآخر رسالة منهم قبل أقل من 24 ساعة. الأطول انتظاراً أولاً. ${ctx.can("team:supervise")
-                  ? "يرى الموظفون هذه القائمة ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
+                `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل${ctx.can("team:supervise") ? "" : "، وآخر رسالة منهم قبل أقل من 24 ساعة"}. الأحدث أولاً. ${ctx.can("team:supervise")
+                  ? "ومن مرّت عليهم 24 ساعة يظهرون هنا أيضاً بعلامة Window closed. يرى الموظفون القائمة من دونهم ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
                   : "يمكنك رؤية من هم، لكن المحادثة تُفتح فقط للموظف الذي تُسند إليه."}`,
               )],
               [<Ui key="t">After 24h</Ui>, t(

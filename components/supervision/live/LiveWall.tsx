@@ -167,18 +167,18 @@ function KpiRow({ overview }: { overview: SupervisionOverview | null }) {
       <Kpi
         label="Waiting now"
         icon={<Clock className="w-5 h-5" />}
-        value={k.waiting}
-        alert={k.waitingOverSla > 0}
+        value={k.waitingInTime}
+        alert={k.waitingInTimeOverSla > 0}
         sub={
-          k.waiting === 0 ? (
+          k.waitingInTime === 0 ? (
             "Nobody is waiting"
-          ) : k.waitingOverSla > 0 ? (
+          ) : k.waitingInTimeOverSla > 0 ? (
             <>
-              <span className="text-red-700 font-bold">{k.waitingOverSla} over {sla} min</span> · longest {formatMinutes(k.longestWaitMinutes)}
+              <span className="text-red-700 font-bold">{k.waitingInTimeOverSla} over {sla} min</span> · longest {formatMinutes(k.longestInTimeMinutes)}
             </>
           ) : (
             <>
-              <span className="text-emerald-700">All under {sla} min</span> · longest {formatMinutes(k.longestWaitMinutes)}
+              <span className="text-emerald-700">All under {sla} min</span> · longest {formatMinutes(k.longestInTimeMinutes)}
             </>
           )
         }
@@ -512,7 +512,7 @@ export function LiveWall() {
   // ── Needs attention ──
   useEffect(() => {
     let cancelled = false;
-    apiGetSupervisionConversations({ filter: "waiting", numberId, page: 1, limit: ATTENTION_LIMIT })
+    apiGetSupervisionConversations({ filter: "waiting", sort: "longest", late: "0", numberId, page: 1, limit: ATTENTION_LIMIT })
       .then((res) => {
         if (cancelled) return;
         const rows = [...res.data].sort(

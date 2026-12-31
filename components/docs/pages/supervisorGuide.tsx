@@ -15,8 +15,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 13, y: 25, lx: 12, ly: 33.2,
     label: { en: "Waiting", ar: "Waiting" },
     more: {
-      en: "Patients who need a reply and have no agent, or whose agent is offline: how many are over 30 minutes, and the longest wait. In red: how many more nobody answered within 24 hours. Agents see these patients but can't open them: the app gives them out, or you do.",
-      ar: "مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل: كم منهم تجاوز 30 دقيقة، وأطول مدة انتظار. وبالأحمر: كم مريضاً آخر لم يرد عليه أحد خلال 24 ساعة. يراهم الموظفون ولا يستطيعون فتح محادثاتهم: يوزعهم التطبيق أو توزعهم أنت.",
+      en: "Patients who need a reply and have no agent, or whose agent is offline: how many are over 30 minutes, and the longest wait. In red: how many of them nobody answered within 24 hours. Agents see these patients but can't open them: the app gives them out, or you do.",
+      ar: "مرضى ينتظرون الرد وليس لهم موظف أو موظفهم غير متصل: كم منهم تجاوز 30 دقيقة، وأطول مدة انتظار. وبالأحمر: كم منهم لم يرد عليه أحد خلال 24 ساعة. يراهم الموظفون ولا يستطيعون فتح محادثاتهم: يوزعهم التطبيق أو توزعهم أنت.",
     },
   },
   {
@@ -63,8 +63,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 33.6, y: 65.8, lx: 50, ly: 74,
     label: { en: "Chat lists", ar: "قوائم المحادثات" },
     more: {
-      en: "Waiting, After 24h (nobody answered in time), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. The filters under the tabs narrow a list: in Waiting, who asked for an agent or how long they've waited; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
-      ar: "Waiting، وAfter 24h (لم يرد عليهم أحد في الوقت المناسب)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو مدة انتظاره، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
+      en: "Waiting, After 24h (only those nobody answered within 24 hours; they are in Waiting too), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. In Waiting the newest is on top. The filters under the tabs narrow a list: in Waiting, who asked for an agent or how long they've waited; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
+      ar: "Waiting، وAfter 24h (فقط من لم يرد عليهم أحد خلال 24 ساعة، وهم في Waiting أيضاً)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. في Waiting الأحدث في الأعلى. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو مدة انتظاره، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
     },
   },
   {
@@ -106,7 +106,7 @@ const ASSIGN_NOTES: Note[] = [
 
 const REASSIGN_NOTES: Note[] = [
   {
-    x: 43.5, y: 51.8, lx: 62, ly: 46,
+    x: 43.5, y: 51.4, lx: 62, ly: 47,
     label: { en: "Who owns the chat", ar: "صاحب المحادثة" },
     more: {
       en: "Click the agent's name, or No agent, to change it.",
@@ -130,7 +130,7 @@ const REASSIGN_NOTES: Note[] = [
     },
   },
   {
-    x: 50.8, y: 53.6, lx: 62, ly: 60,
+    x: 51.1, y: 53.8, lx: 64, ly: 70,
     label: { en: "How long they've waited", ar: "مدة الانتظار" },
     more: {
       en: "Grey, then amber after 15 minutes, red after 30.",
@@ -139,10 +139,18 @@ const REASSIGN_NOTES: Note[] = [
   },
   {
     x: 88, y: 54.8, lx: 85, ly: 64,
-    label: { en: "Open in inbox · Reply", ar: "Open in inbox · Reply" },
+    label: { en: "Resolve · Reply", ar: "Resolve · Reply" },
     more: {
-      en: "Open the chat in the inbox to read it all or answer the patient yourself.",
-      ar: "افتح المحادثة في صندوق الرسائل لقراءتها كاملة أو للرد على المريض بنفسك.",
+      en: "Resolve closes the chat, for example when it was settled by phone. Open in inbox and Reply take you to the chat in the inbox, to answer the patient yourself.",
+      ar: "Resolve يُنهي المحادثة، مثلاً عندما يتم الأمر بالهاتف. أما Open in inbox وReply فينقلانك إلى المحادثة في صندوق الرسائل لترد على المريض بنفسك.",
+    },
+  },
+  {
+    x: 88.6, y: 44.9, lx: 78, ly: 38.5,
+    label: { en: "Details", ar: "Details" },
+    more: {
+      en: "A menu beside the chat: patient journey, response timeline, flow progress, notes, history and who has seen it. Click a line to open it.",
+      ar: "قائمة بجانب المحادثة: رحلة المريض، ومدة كل رد، وخطوات الرد الآلي، والملاحظات، والسجل، ومن شاهد المحادثة. اضغط على أي سطر لفتحه.",
     },
   },
 ];
@@ -356,8 +364,8 @@ const TEXT = {
     ar: "المريض الذي يحتاج إلى موظف يُسند إلى موظف واحد متصل: من لديه أقل عدد من المرضى المنتظرين. إذا لم يرد خلال 15 دقيقة، أو أصبح غير متصل، ينتقل المريض إلى موظف آخر. ومن يرد تبقى المحادثة معه حتى ينهيها. لا تُسند إليك أي محادثة تلقائياً.",
   },
   watch: {
-    en: "Watch two things. Waiting and After 24h should stay short: patients stay in Waiting when no agent is online, and move to After 24h when nobody answered in time. Those need you: send a template, assign them, or resolve them. And To resolve on each card shows who forgets to resolve finished chats.",
-    ar: "راقب أمرين. أن تبقى قائمتا Waiting وAfter 24h قصيرتين: يبقى المرضى في Waiting عندما لا يوجد موظف متصل، وينتقلون إلى After 24h عندما لا يرد عليهم أحد في الوقت المناسب. هؤلاء يحتاجون إليك: أرسل قالباً، أو أسندهم، أو أنهِ محادثاتهم. ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
+    en: "Watch two things. Waiting should stay short: patients stay there when no agent is online. The app doesn't give out the ones marked Window closed (also under After 24h). Those need you: send a template, assign them, or call them and press Resolve. And To resolve on each card shows who forgets to resolve finished chats.",
+    ar: "راقب أمرين. أن تبقى قائمة Waiting قصيرة: يبقى المرضى فيها عندما لا يوجد موظف متصل. ومن عليهم علامة Window closed (تجدهم أيضاً في After 24h) لا يوزعهم التطبيق. هؤلاء يحتاجون إليك: أرسل قالباً، أو أسندهم، أو اتصل بهم ثم اضغط Resolve. ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
   },
   assign: { en: "Giving chats to an agent yourself", ar: "إسناد المحادثات إلى موظف بنفسك" },
   assignSteps: [
@@ -369,14 +377,19 @@ const TEXT = {
     en: "A chat you assign isn't moved because of a slow answer. If a chat went to someone else a moment before you pressed Assign, it stays with them and you are told.",
     ar: "المحادثة التي تُسندها بنفسك لا تُنقل بسبب تأخر الرد. وإذا انتقلت محادثة إلى موظف آخر قبل أن تضغط Assign بلحظة، تبقى معه ويخبرك التطبيق.",
   },
+  phoneTitle: { en: "Settled by phone?", ar: "تم الأمر بالهاتف؟" },
+  phone: {
+    en: "Open the chat on Supervision and press Resolve, on any line. It leaves Waiting and comes back only if the patient writes again. Resolved by mistake? Press Reopen and choose an agent.",
+    ar: "افتح المحادثة في صفحة Supervision واضغط Resolve، على أي رقم. تخرج من Waiting ولا تعود إلا إذا كتب المريض من جديد. ضغطت بالخطأ؟ اضغط Reopen ثم اختر موظفاً.",
+  },
   journeyTitle: { en: "What the patient did first", ar: "ماذا فعل المريض أولاً" },
   journey: {
-    en: "Open a chat of someone who came from a campaign: Patient journey lists the campaign, every button they tapped with its time, when they asked for an agent, and who answered after how long.",
-    ar: "افتح محادثة مريض جاء من حملة: يعرض قسم Patient journey الحملة، وكل زر ضغط عليه ووقته، ومتى طلب موظفاً، ومن رد عليه وبعد كم من الوقت.",
+    en: "Open a chat of someone who came from a campaign, click Details, then Patient journey. It lists the campaign, every button they tapped with its time, when they asked for an agent, and who answered after how long.",
+    ar: "افتح محادثة مريض جاء من حملة، واضغط Details ثم Patient journey. يعرض هذا القسم الحملة، وكل زر ضغط عليه ووقته، ومتى طلب موظفاً، ومن رد عليه وبعد كم من الوقت.",
   },
   move: { en: "Moving one chat you are reading", ar: "نقل المحادثة التي تقرأها" },
   moveSteps: [
-    { en: "On Supervision, click the chat in the list. It opens on the right.", ar: "في صفحة Supervision اضغط على المحادثة في القائمة، فتظهر على اليمين." },
+    { en: "On Supervision, click the chat in the list. The whole chat opens on the right, with the agents who wrote in it on top.", ar: "في صفحة Supervision اضغط على المحادثة في القائمة. تظهر كاملة على اليمين، وفوقها الموظفون الذين كتبوا فيها." },
     { en: "Click the owner's name.", ar: "اضغط على اسم صاحب المحادثة." },
     { en: "Pick a colleague, Assign to me, or Remove the agent.", ar: "اختر زميلاً، أو Assign to me، أو Remove the agent." },
   ],
@@ -453,6 +466,7 @@ function SupervisorGuide({ lang }: { lang: Lang }) {
       <H>{t(TEXT.who)}</H>
       <P>{t(TEXT.whoText)}</P>
       <P>{t(TEXT.watch)}</P>
+      <Callout tone="tip" title={t(TEXT.phoneTitle)}>{t(TEXT.phone)}</Callout>
       <Callout tone="note" title={t(TEXT.journeyTitle)}>{t(TEXT.journey)}</Callout>
 
       <H>{t(TEXT.assign)}</H>

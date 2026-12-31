@@ -17,7 +17,7 @@ import { ChatFilterBar, useChatFilterOptions } from "@/components/inbox/ChatFilt
 import { KpiStrip } from "@/components/supervision/KpiStrip";
 import { AgentBoard, type AgentFilter } from "@/components/supervision/AgentBoard";
 import { ConversationList, FILTER_TABS } from "@/components/supervision/ConversationList";
-import { ConversationDetail } from "@/components/supervision/ConversationDetail";
+import { ConversationDetail, type DetailMenu } from "@/components/supervision/ConversationDetail";
 import { HandOverDialog } from "@/components/HandOverDialog";
 import { personName } from "@/components/supervision/format";
 
@@ -107,6 +107,8 @@ function SupervisionScreen() {
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
   const [numberId, setNumberId] = useState<number | undefined>(() => parsePositiveInt(params.get("number")) ?? undefined);
   const [selectedId, setSelectedId] = useState<number | null>(() => parsePositiveInt(params.get("c")));
+  // The Details menu beside the chat: stays as it is from one chat to the next.
+  const [menu, setMenu] = useState<DetailMenu>({ open: false, section: null });
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   // Only chats with a message in the last N days (0 = any time).
@@ -492,6 +494,8 @@ function SupervisionScreen() {
                 onClose={() => setSelectedId(null)}
                 onChanged={refreshNow}
                 onOpenChat={(id) => setSelectedId(id)}
+                menu={menu}
+                onMenu={setMenu}
               />
             </div>
           ) : (
@@ -501,7 +505,7 @@ function SupervisionScreen() {
               </div>
               <p className="text-[14px] font-semibold text-gray-700">Pick a chat to see it in full</p>
               <p className="text-[12.5px] text-gray-400 mt-1 max-w-xs">
-                Latest messages, how long each reply took, flow answers, notes and who handled it.
+                Every message, and which agents wrote. The patient&apos;s journey, reply times, notes and history are under Details.
               </p>
             </div>
           )}

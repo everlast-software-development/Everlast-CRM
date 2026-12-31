@@ -391,16 +391,20 @@ export function apiGetSeenBy(conversationId: number | string) {
   );
 }
 
+/** numberId: the chat's WhatsApp line, when it may not be the active one (Supervision shows every line). */
 export function apiChangeConversationStatus(
   conversationId: string,
-  status: "OPEN" | "PENDING" | "RESOLVED"
+  status: "OPEN" | "PENDING" | "RESOLVED",
+  numberId?: string,
 ) {
   return apiFetch<{ success: boolean }>(
     `/api/conversations/${conversationId}/status`,
     {
       method: "PUT",
       body: JSON.stringify({ status }),
-    }
+      ...(numberId ? { headers: { "X-WhatsApp-Number-Id": numberId } } : {}),
+    },
+    { numberScoped: !numberId },
   );
 }
 
@@ -1258,6 +1262,10 @@ export function apiGetSupervisionConversations(params: {
   search?: string;
   // Only chats with a message in the last N days.
   days?: number;
+  /** Waiting only: the longest wait first. Without it, the newest message first. */
+  sort?: "longest";
+  /** Waiting only: "0" leaves out the ones past 24 hours. */
+  late?: "0";
   page?: number;
   limit?: number;
 } & import("@/types").ChatFilters) {

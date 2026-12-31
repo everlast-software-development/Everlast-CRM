@@ -1263,8 +1263,12 @@ export interface SupervisionOverview {
     // Of those waiting: no agent at all, and an agent who is offline.
     unassignedWaiting: number;
     agentOfflineWaiting: number;
-    // Nobody answered within 24 hours (not part of "waiting").
+    // Of those waiting: nobody answered within 24 hours.
     after24h: number;
+    // Of those waiting: still within the 24 hours (the wall screen).
+    waitingInTime: number;
+    waitingInTimeOverSla: number;
+    longestInTimeMinutes: number;
     // Waiting for the agent who has their chat (not part of "waiting").
     waitingWithAgents: number;
     waitingWithAgentsOverSla: number;
@@ -1387,6 +1391,8 @@ export interface SupervisionTimeline {
   hasOlder?: boolean;
   // This patient's chats on other lines.
   otherChats: SupervisionOtherChat[];
+  /** Every agent who wrote in the whole chat, the latest one first. */
+  agents?: { user: PersonRef; messages: number; lastAt: string }[];
   // Each time the patient waited, and how long the reply took (working minutes).
   waits: { askedAt: string; repliedAt: string | null; repliedBy: string | null; minutes: number; stillWaiting: boolean }[];
   // Assignment / status / outcome changes, newest first.

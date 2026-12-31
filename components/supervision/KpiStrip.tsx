@@ -92,10 +92,7 @@ export function KpiStrip({
         onClick={() => onFilter("waiting")}
         sub={
           k.waiting === 0 ? (
-            <>
-              Nobody is waiting
-              {k.after24h > 0 && <span className="block text-red-600 font-semibold">{k.after24h} after 24 hours</span>}
-            </>
+            "Nobody is waiting"
           ) : (
             <>
               {k.waitingOverSla > 0 ? (
@@ -105,7 +102,7 @@ export function KpiStrip({
               )}
               <span> · longest {formatMinutes(k.longestWaitMinutes)}</span>
               {k.agentOfflineWaiting > 0 && <span className="block">{k.agentOfflineWaiting} with an offline agent</span>}
-              {k.after24h > 0 && <span className="block text-red-600 font-semibold">{k.after24h} more after 24 hours</span>}
+              {k.after24h > 0 && <span className="block text-red-600 font-semibold">{k.after24h} after 24 hours</span>}
             </>
           )
         }

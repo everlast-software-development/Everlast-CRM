@@ -85,14 +85,17 @@ const LIST_WIDTH_KEY = "inbox.listWidth";
 // supervisors give those out. Admins never own chats, so they have no "My chats".
 type Tab = { value: ConversationView; label: string; hint: string };
 const WAITING: Tab = { value: "waiting", label: "Waiting", hint: "Patients who need a person and have nobody. You can still write to them freely" };
+// Supervisors and admins deal with everyone nobody is there for, so their
+// Waiting has the After 24h ones too.
+const WAITING_ALL: Tab = { ...WAITING, hint: "Patients who need a person and have nobody, the ones after 24 hours too" };
 const AFTER_24H: Tab = { value: "after_24h", label: "After 24h", hint: "Nobody answered them within 24 hours: only a template can be sent" };
 const MINE: Tab = { value: "mine", label: "My chats", hint: "Your patients, until you resolve their chats" };
 const BROWSING: Tab = { value: "browsing", label: "Browsing", hint: "People only tapping buttons: you can offer them something" };
 const FOLLOW_UPS: Tab = { value: "follow_ups", label: "Follow-ups", hint: "Chats with a date to get back to them" };
 const ALL: Tab = { value: "all", label: "All", hint: "Every chat on this line, resolved ones too" };
 const AGENT_TABS = [MINE, WAITING, AFTER_24H, BROWSING, FOLLOW_UPS, ALL];
-const SUPERVISOR_TABS = [WAITING, AFTER_24H, MINE, BROWSING, FOLLOW_UPS, ALL];
-const ADMIN_TABS = [WAITING, AFTER_24H, ALL, BROWSING, FOLLOW_UPS];
+const SUPERVISOR_TABS = [WAITING_ALL, AFTER_24H, MINE, BROWSING, FOLLOW_UPS, ALL];
+const ADMIN_TABS = [WAITING_ALL, AFTER_24H, ALL, BROWSING, FOLLOW_UPS];
 
 // Each tab's number, and how loud it is: patients waiting for this person, and
 // follow-ups due, are work to do now; the others are only counted.
@@ -191,8 +194,8 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
-  // A patient whose 24 hours run out while Waiting is on screen leaves it.
-  const conversations = view === "waiting" && !searching ? listed.filter((c) => !isWindowClosed(c.lastCustomerMessageAt, now)) : listed;
+  // A patient whose 24 hours run out while an agent's Waiting is on screen leaves it.
+  const conversations = view === "waiting" && !searching && !supervises ? listed.filter((c) => !isWindowClosed(c.lastCustomerMessageAt, now)) : listed;
   const canUseInbox = can("conversation:write");
   // The "+" beside Inbox: add a contact and open their chat (like WhatsApp Web's new chat).
   const canAddContact = can("contact:write");

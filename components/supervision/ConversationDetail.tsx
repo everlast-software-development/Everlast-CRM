@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Bot,
+  ChevronRight,
   ExternalLink,
   Eye,
   FileText,
@@ -14,6 +15,7 @@ import {
   MessageSquare,
   MessagesSquare,
   Mic,
+  PanelRight,
   RefreshCw,
   Route,
   StickyNote,
@@ -29,6 +31,7 @@ import { JourneySteps } from "@/components/inbox/PatientJourney";
 import { SeenBy } from "@/components/SeenBy";
 import { useActiveNumber } from "@/components/WhatsAppNumberProvider";
 import { useCurrentUser } from "@/components/CurrentUserProvider";
+import { ResolveButton } from "@/components/ResolveButton";
 import { useToast } from "@/components/ui/toast";
 import { Spinner } from "@/components/ui/spinner";
 import { activeOutcome } from "@/lib/chatOutcome";
@@ -50,6 +53,7 @@ import {
   personInitials,
   personName,
   shortDate,
+  shortName,
   timeAgo,
 } from "./format";
 
@@ -61,17 +65,34 @@ const SCROLL =
 
 // ── Building blocks ─────────────────────────────────────────────────────────
 
-function Section({ icon, title, aside, children }: { icon: ReactNode; title: string; aside?: ReactNode; children: ReactNode }) {
+/** The Details menu: closed, or open with at most one of its parts showing. */
+export type DetailMenu = { open: boolean; section: string | null };
+
+/** One line of the Details menu; a click shows what is under it. */
+function MenuItem({ icon, title, hint, alert, open, onToggle, children }: {
+  icon: ReactNode;
+  title: string;
+  /** The answer in a few words, without opening it. */
+  hint?: string | null;
+  alert?: boolean;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
   return (
-    <section className="bg-white rounded-xl border border-gray-100 p-4 min-w-0">
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="flex items-center gap-2 text-[13.5px] font-bold text-gray-900">
-          <span className="text-gray-400">{icon}</span>
-          {title}
-        </h3>
-        {aside}
-      </div>
-      {children}
+    <section className="border-b border-gray-100">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className={`w-full flex items-center gap-2.5 px-4 py-3 text-left cursor-pointer transition-colors ${open ? "bg-brand-50" : "hover:bg-gray-50"}`}
+      >
+        <span className={open ? "text-brand-fg" : "text-gray-400"}>{icon}</span>
+        <span className="text-[13px] font-semibold text-gray-900 shrink-0">{title}</span>
+        <span dir="auto" className={`flex-1 min-w-0 truncate text-right text-[11.5px] ${alert ? "font-semibold text-red-600" : "text-gray-400"}`}>{hint}</span>
+        <ChevronRight className={`w-3.5 h-3.5 shrink-0 text-gray-400 transition-transform ${open ? "rotate-90" : ""}`} />
+      </button>
+      {open && <div className="px-4 pt-2 pb-4">{children}</div>}
     </section>
   );
 }
@@ -227,15 +248,27 @@ function Messages({
   onLoadOlder: () => void;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  // At the newest message (not reading further up): stay there.
+  const atEnd = useRef(true);
   const lastId = messages[messages.length - 1]?.id;
   const firstId = messages[0]?.id;
   // Distance from the bottom before older messages were added on top.
   const keepFromBottom = useRef<number | null>(null);
 
-  // Land on the newest message, like a chat — and again when a new one arrives.
+  // Land on the newest message, like a chat, and stay on it when another arrives,
+  // a photo loads or the Details menu makes the chat narrower.
   useEffect(() => {
-    const el = boxRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    const [el, inner] = [boxRef.current, innerRef.current];
+    if (!el || !inner) return;
+    const toEnd = () => {
+      if (atEnd.current) el.scrollTop = el.scrollHeight;
+    };
+    toEnd();
+    const seen = new ResizeObserver(toEnd);
+    seen.observe(el);
+    seen.observe(inner);
+    return () => seen.disconnect();
   }, [lastId]);
 
   // Older messages went in above: stay on the message you were reading.
@@ -247,7 +280,9 @@ function Messages({
     }
   }, [firstId]);
 
-  if (messages.length === 0) return <Muted>No messages in this chat yet.</Muted>;
+  if (messages.length === 0) {
+    return <div className="flex-1 min-w-0 flex items-center justify-center bg-[#F4F6F3]"><Muted>No messages in this chat yet.</Muted></div>;
+  }
 
   function loadOlder() {
     const el = boxRef.current;
@@ -256,7 +291,15 @@ function Messages({
   }
 
   return (
-    <div ref={boxRef} className={`max-h-[640px] overflow-y-auto -mx-1 px-1 bg-[#F4F6F3] rounded-lg py-3 ${SCROLL}`}>
+    <div
+      ref={boxRef}
+      onScroll={(ev) => {
+        const el = ev.currentTarget;
+        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+      }}
+      className={`flex-1 min-w-0 min-h-0 overflow-y-auto bg-[#F4F6F3] ${SCROLL}`}
+    >
+      <div ref={innerRef} className="px-1 sm:px-3 py-3">
       <div className="flex justify-center mb-1">
         {hasOlder ? (
           <button
@@ -278,7 +321,7 @@ function Messages({
         const newDay = !prev || localDay(new Date(prev.createdAt)) !== localDay(new Date(m.createdAt));
         const senderKey = (x: Message) => `${x.senderType}:${x.sender?.id ?? ""}`;
         const showName = !fromPatient && (newDay || !prev || senderKey(prev) !== senderKey(m));
-        const who = m.senderType === "BOT" ? "Bot" : m.sender ? personName(m.sender) : "Agent";
+        const who = m.senderType === "BOT" ? "Bot" : m.sender ? shortName(m.sender) : "Agent";
         const failed = m.status === "FAILED" || m.status === "failed";
         return (
           <div key={m.id}>
@@ -326,6 +369,7 @@ function Messages({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }
@@ -470,8 +514,9 @@ function describeHistory(h: SupervisionTimeline["history"][number]): string {
 // ── The pane ────────────────────────────────────────────────────────────────
 
 /**
- * Everything about one chat for the supervisor: latest messages, how long each
- * reply took, flow progress, notes and the ownership history.
+ * One chat for the supervisor, in full: who the patient is and which agents
+ * wrote on top, the conversation filling the rest. Everything else (journey,
+ * reply times, flow, notes, history, seen by) is one click away under Details.
  *
  * Reads are cross-number (supervision endpoints). Writes — reassigning, adding
  * a note — go through the conversation endpoints, which are scoped to the
@@ -486,6 +531,8 @@ export function ConversationDetail({
   onClose,
   onChanged,
   onOpenChat,
+  menu,
+  onMenu,
 }: {
   conversationId: number;
   /** Bumped by the page on live events / polls: refetch quietly. */
@@ -496,6 +543,9 @@ export function ConversationDetail({
   onChanged: () => void;
   /** Open another chat (the same patient on another line). */
   onOpenChat: (id: number) => void;
+  /** The Details menu. The page keeps it, so it stays open from chat to chat. */
+  menu: DetailMenu;
+  onMenu: (m: DetailMenu) => void;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -601,12 +651,10 @@ export function ConversationDetail({
             <div className="h-2.5 w-28 bg-gray-100 rounded" />
           </div>
         </div>
-        <div className="p-4 space-y-4 animate-pulse">
-          <div className="h-64 bg-white rounded-xl border border-gray-100" />
-          <div className="grid xl:grid-cols-2 gap-4">
-            <div className="h-36 bg-white rounded-xl border border-gray-100" />
-            <div className="h-36 bg-white rounded-xl border border-gray-100" />
-          </div>
+        <div className="flex-1 p-4 space-y-3 animate-pulse bg-[#F4F6F3]">
+          <div className="h-12 w-1/2 bg-white rounded-2xl" />
+          <div className="h-16 w-3/5 ml-auto bg-white rounded-2xl" />
+          <div className="h-10 w-2/5 bg-white rounded-2xl" />
         </div>
       </div>
     );
@@ -638,6 +686,11 @@ export function ConversationDetail({
   const outcome = activeOutcome(data.outcome);
   const followUpOverdue = outcome === "FOLLOW_UP" && !!data.followUpAt && new Date(data.followUpAt).getTime() <= now;
   const lineLabel = data.whatsappNumber.label;
+  const agents = data.agents ?? [];
+  const latestFlow = data.flowRuns[0];
+  const waitingNow = data.waits.find((w) => w.stillWaiting);
+  const toggle = (section: string) => onMenu({ open: true, section: menu.section === section ? null : section });
+  const item = (section: string) => ({ open: menu.section === section, onToggle: () => toggle(section) });
 
   return (
     <div className="h-full flex flex-col min-h-0 bg-canvas">
@@ -659,8 +712,25 @@ export function ConversationDetail({
               {data.customer.optedOut && (
                 <span className="text-[10.5px] font-semibold px-1.5 py-px rounded bg-red-50 text-red-600">Opted out</span>
               )}
+              {data.journey?.interest && (
+                <span title={`Interested in ${data.journey.interest}`} className="bidi-line max-w-[180px] truncate text-[10.5px] font-semibold px-1.5 py-px rounded border bg-brand-50 text-brand-fg border-brand-200">
+                  {data.journey.interest}
+                </span>
+              )}
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => onMenu({ ...menu, open: !menu.open })}
+            aria-expanded={menu.open}
+            title="Patient journey, reply times, flow, notes, history and who has seen the chat"
+            className={`mt-0.5 shrink-0 flex items-center gap-1.5 h-9 px-3 rounded-xl border text-[13px] font-semibold transition-colors cursor-pointer ${
+              menu.open ? "bg-brand-100 border-brand/30 text-brand-fg" : "border-gray-200 text-gray-700 hover:bg-gray-50"
+            }`}
+          >
+            <PanelRight className="w-4 h-4" />
+            Details
+          </button>
           <button type="button" onClick={onClose} aria-label="Close" className="hidden lg:flex mt-1 w-8 h-8 items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 cursor-pointer">
             <X className="w-4 h-4" />
           </button>
@@ -686,7 +756,7 @@ export function ConversationDetail({
           <OutcomeChip outcome={outcome} followUpAt={data.followUpAt} followUpOverdue={followUpOverdue} />
 
           {canOpenInbox && (
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
               <button
                 type="button"
                 onClick={openInInbox}
@@ -695,6 +765,20 @@ export function ConversationDetail({
                 <ExternalLink className="w-3.5 h-3.5" />
                 Open in inbox
               </button>
+              {/* Also for a chat on another line: often settled by phone, nothing to write. */}
+              {lineAvailable && (
+                <ResolveButton
+                  conversationId={String(data.id)}
+                  status={data.status}
+                  owner={data.assignedAgent}
+                  numberId={String(data.whatsappNumberId)}
+                  square
+                  onDone={() => {
+                    setRetry((n) => n + 1);
+                    onChanged();
+                  }}
+                />
+              )}
               <button
                 type="button"
                 onClick={openInInbox}
@@ -704,6 +788,38 @@ export function ConversationDetail({
                 Reply
               </button>
             </div>
+          )}
+        </div>
+
+        {/* Who has written to them, in the whole chat */}
+        <div className="flex items-center gap-1.5 flex-wrap mt-2.5 text-[12px]">
+          {agents.length === 0 ? (
+            <span className="text-gray-400">No agent has written in this chat yet.</span>
+          ) : (
+            <>
+              <span className="text-gray-400">{agents.length === 1 ? "Answered by" : `${agents.length} agents answered`}</span>
+              {agents.map((a) => (
+                <span
+                  key={a.user.id}
+                  title={`${personName(a.user)}: ${a.messages} message${a.messages === 1 ? "" : "s"}, the last one ${timeAgo(a.lastAt, now)}`}
+                  className="inline-flex items-center gap-1.5 h-6 pl-0.5 pr-2 rounded-full bg-gray-50 border border-gray-200"
+                >
+                  <span className="w-5 h-5 rounded-full bg-brand text-white text-[9px] font-bold flex items-center justify-center">{personInitials(a.user)}</span>
+                  <span className="font-semibold text-gray-700 max-w-[140px] truncate">{shortName(a.user)}</span>
+                  <span className="text-gray-400 tabular-nums">{a.messages}</span>
+                </span>
+              ))}
+            </>
+          )}
+          {data.notes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onMenu({ open: true, section: "notes" })}
+              className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-amber-50 border border-amber-200 text-amber-800 font-semibold hover:bg-amber-100 cursor-pointer"
+            >
+              <StickyNote className="w-3 h-3" />
+              {data.notes.length} note{data.notes.length === 1 ? "" : "s"}
+            </button>
           )}
         </div>
 
@@ -736,155 +852,149 @@ export function ConversationDetail({
         )}
       </div>
 
-      {/* Sections */}
-      <div className={`flex-1 min-h-0 overflow-y-auto p-4 space-y-4 ${SCROLL}`}>
-        {data.otherChats.length > 0 && (
-          <Section icon={<MessagesSquare className="w-4 h-4" />} title="This patient on other lines">
-            <ul className="divide-y divide-gray-100">
-              {data.otherChats.map((o) => (
-                <li key={o.id}>
+      {/* The chat, and the Details menu beside it (over it on a small screen) */}
+      <div className="flex-1 min-h-0 flex relative">
+        <Messages messages={allMessages} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder} />
+
+        {menu.open && (
+          <aside aria-label="Details" className={`absolute inset-0 z-10 xl:static xl:w-[340px] xl:shrink-0 bg-white xl:border-l border-gray-100 overflow-y-auto ${SCROLL}`}>
+            <div className="sticky top-0 z-10 bg-white flex items-center justify-between pl-4 pr-2 py-2 border-b border-gray-100">
+              <h3 className="text-[13.5px] font-bold text-gray-900">Details</h3>
+              <button type="button" onClick={() => onMenu({ ...menu, open: false })} aria-label="Close details" className="w-8 h-8 flex items-center justify-center rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-50 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <MenuItem {...item("journey")} icon={<Route className="w-4 h-4" />} title="Patient journey" hint={data.journey ? data.journey.interest : "None"}>
+              {data.journey ? <JourneySteps journey={data.journey} now={now} /> : <Muted>They wrote by themselves: no campaign or buttons before this chat.</Muted>}
+            </MenuItem>
+
+            <MenuItem
+              {...item("responses")}
+              icon={<Timer className="w-4 h-4" />}
+              title="Response timeline"
+              hint={waitingNow ? `waiting ${formatMinutes(waitingNow.minutes)}` : null}
+              alert={!!waitingNow && waitingNow.minutes >= data.slaMinutes}
+            >
+              <p className="text-[11px] text-gray-400 mb-2">Target {data.slaMinutes}m · working time</p>
+              <ResponseTimeline waits={data.waits} sla={data.slaMinutes} />
+            </MenuItem>
+
+            <MenuItem {...item("flow")} icon={<Workflow className="w-4 h-4" />} title="Flow progress" hint={latestFlow ? (FLOW_STATUS[latestFlow.status] ?? FLOW_STATUS.ACTIVE).label : "None"}>
+              <FlowProgress runs={data.flowRuns} now={now} />
+            </MenuItem>
+
+            <MenuItem {...item("notes")} icon={<StickyNote className="w-4 h-4" />} title="Notes" hint={data.notes.length ? String(data.notes.length) : "None"}>
+              {/* Writing notes needs an inbox role; a director reads them only. */}
+              {canOpenInbox && (
+              <div className="rounded-xl border border-gray-200 focus-within:border-brand/50 bg-white">
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                      e.preventDefault();
+                      void addNote();
+                    }
+                  }}
+                  disabled={!onChatsLine || savingNote}
+                  rows={2}
+                  placeholder={onChatsLine ? "Add a note for the team… (Ctrl+Enter)" : `Switch to ${lineLabel} to add a note`}
+                  className="bidi w-full resize-none bg-transparent px-3 py-2 text-[13px] text-gray-700 placeholder:text-gray-400 outline-none disabled:cursor-not-allowed"
+                />
+                <div className="flex justify-end px-2 pb-2">
                   <button
                     type="button"
-                    onClick={() => onOpenChat(o.id)}
-                    className="w-full text-left flex items-center gap-2 py-2 hover:bg-gray-50 rounded-lg px-1 cursor-pointer"
+                    onClick={() => void addNote()}
+                    disabled={!onChatsLine || !note.trim() || savingNote}
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-white bg-brand hover:bg-[#2f5840] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg px-3 py-1.5 cursor-pointer"
                   >
-                    <span className="text-[12px] font-semibold text-gray-700 shrink-0">{o.whatsappNumber.label}</span>
-                    <span className="bidi-line text-[12px] text-gray-500 truncate flex-1 min-w-0">{o.lastMessage || "No messages yet"}</span>
-                    {o.waitingMinutes !== null && (
-                      <span className={`text-[11px] font-semibold shrink-0 ${o.overSla ? "text-red-600" : "text-amber-600"}`}>
-                        waiting {o.waitingMinutes >= 1440 ? `${Math.floor(o.waitingMinutes / 1440)}d` : o.waitingMinutes >= 60 ? `${Math.floor(o.waitingMinutes / 60)}h` : `${o.waitingMinutes}m`}
-                      </span>
-                    )}
-                    <span className="text-[11px] text-brand-fg font-semibold shrink-0">Open →</span>
+                    {savingNote && <Spinner size="xs" label="Saving note" className="[&_svg]:text-white" />}
+                    Add note
                   </button>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        )}
-
-        {data.journey && (
-          <Section
-            icon={<Route className="w-4 h-4" />}
-            title="Patient journey"
-            aside={data.journey.interest ? <span className="text-[11px] text-gray-400 truncate" dir="auto">Interested in {data.journey.interest}</span> : undefined}
-          >
-            <JourneySteps journey={data.journey} now={now} />
-          </Section>
-        )}
-
-        <Section
-          icon={<MessagesSquare className="w-4 h-4" />}
-          title="Messages"
-          aside={<span className="text-[11px] text-gray-400">{hasOlder ? `latest ${allMessages.length}` : `all ${allMessages.length}`}</span>}
-        >
-          <Messages messages={allMessages} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlder} />
-        </Section>
-
-        <div className="grid xl:grid-cols-2 gap-4 items-start">
-          <Section
-            icon={<Timer className="w-4 h-4" />}
-            title="Response timeline"
-            aside={<span className="text-[11px] text-gray-400">target {data.slaMinutes}m · working time</span>}
-          >
-            <ResponseTimeline waits={data.waits} sla={data.slaMinutes} />
-          </Section>
-
-          <Section icon={<Workflow className="w-4 h-4" />} title="Flow progress">
-            <FlowProgress runs={data.flowRuns} now={now} />
-          </Section>
-        </div>
-
-        <div className="grid xl:grid-cols-2 gap-4 items-start">
-          <Section
-            icon={<StickyNote className="w-4 h-4" />}
-            title="Notes"
-            aside={data.notes.length > 0 ? <span className="text-[11px] text-gray-400">{data.notes.length}</span> : undefined}
-          >
-            {/* Writing notes needs an inbox role; a director reads them only. */}
-            {canOpenInbox && (
-            <div className="rounded-xl border border-gray-200 focus-within:border-brand/50 bg-white">
-              <textarea
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                    e.preventDefault();
-                    void addNote();
-                  }
-                }}
-                disabled={!onChatsLine || savingNote}
-                rows={2}
-                placeholder={onChatsLine ? "Add a note for the team… (Ctrl+Enter)" : `Switch to ${lineLabel} to add a note`}
-                className="bidi w-full resize-none bg-transparent px-3 py-2 text-[13px] text-gray-700 placeholder:text-gray-400 outline-none disabled:cursor-not-allowed"
-              />
-              <div className="flex justify-end px-2 pb-2">
-                <button
-                  type="button"
-                  onClick={() => void addNote()}
-                  disabled={!onChatsLine || !note.trim() || savingNote}
-                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-white bg-brand hover:bg-[#2f5840] disabled:opacity-40 disabled:cursor-not-allowed rounded-lg px-3 py-1.5 cursor-pointer"
-                >
-                  {savingNote && <Spinner size="xs" label="Saving note" className="[&_svg]:text-white" />}
-                  Add note
-                </button>
+                </div>
               </div>
-            </div>
-            )}
-            {data.notes.length === 0 ? (
-              <p className="text-[12.5px] text-gray-400 mt-3">No notes yet.</p>
-            ) : (
-              <ul className="mt-3 space-y-3">
-                {data.notes.map((n) => (
-                  <li key={n.id} className="flex gap-2.5">
-                    <span className="w-7 h-7 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold flex items-center justify-center shrink-0">
-                      {personInitials(n.author)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[11.5px] text-gray-400">
-                        <span className="font-semibold text-gray-700">{n.author ? personName(n.author) : "Someone"}</span> · {timeAgo(n.createdAt, now)}
-                      </p>
-                      <p className="bidi text-[13px] text-gray-700 whitespace-pre-wrap break-words mt-0.5">{n.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+              )}
+              {data.notes.length === 0 ? (
+                <p className="text-[12.5px] text-gray-400 mt-3">No notes yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-3">
+                  {data.notes.map((n) => (
+                    <li key={n.id} className="flex gap-2.5">
+                      <span className="w-7 h-7 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {personInitials(n.author)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[11.5px] text-gray-400">
+                          <span className="font-semibold text-gray-700">{n.author ? personName(n.author) : "Someone"}</span> · {timeAgo(n.createdAt, now)}
+                        </p>
+                        <p className="bidi text-[13px] text-gray-700 whitespace-pre-wrap break-words mt-0.5">{n.body}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </MenuItem>
 
-          <Section icon={<History className="w-4 h-4" />} title="History">
-            {data.history.length === 0 ? (
-              <Muted>No assignment or follow-up changes yet.</Muted>
-            ) : (
-              <ul className="space-y-2.5">
-                {data.history.map((h, i) => (
-                  <li key={`${h.createdAt}-${i}`} className="flex gap-2.5">
-                    <span className="w-7 h-7 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold flex items-center justify-center shrink-0">
-                      {initials(h.actorUsername ?? "System")}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[12.5px] text-gray-700 leading-snug">
-                        <span className="font-semibold text-gray-900">{h.actorUsername ?? "System"}</span> {describeHistory(h)}
-                      </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5" title={dateTime(h.createdAt)}>
-                        {timeAgo(h.createdAt, now)}
-                      </p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
+            <MenuItem {...item("history")} icon={<History className="w-4 h-4" />} title="History" hint={data.history.length ? String(data.history.length) : "None"}>
+              {data.history.length === 0 ? (
+                <Muted>No assignment or follow-up changes yet.</Muted>
+              ) : (
+                <ul className="space-y-2.5">
+                  {data.history.map((h, i) => (
+                    <li key={`${h.createdAt}-${i}`} className="flex gap-2.5">
+                      <span className="w-7 h-7 rounded-full bg-gray-100 text-gray-500 text-[10px] font-bold flex items-center justify-center shrink-0">
+                        {initials(h.actorUsername ?? "System")}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] text-gray-700 leading-snug">
+                          <span className="font-semibold text-gray-900">{h.actorUsername ?? "System"}</span> {describeHistory(h)}
+                        </p>
+                        <p className="text-[11px] text-gray-400 mt-0.5" title={dateTime(h.createdAt)}>
+                          {timeAgo(h.createdAt, now)}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </MenuItem>
 
-          <SeenBy
-            conversationId={data.id}
-            render={(list, count) => (
-              <Section icon={<Eye className="w-4 h-4" />} title="Seen by" aside={count ? <span className="text-[11px] text-gray-400">{count}</span> : undefined}>
-                {list}
-              </Section>
+            <SeenBy
+              conversationId={data.id}
+              render={(list, count) => (
+                <MenuItem {...item("seen")} icon={<Eye className="w-4 h-4" />} title="Seen by" hint={count ? String(count) : null}>
+                  {list}
+                </MenuItem>
+              )}
+            />
+
+            {data.otherChats.length > 0 && (
+              <MenuItem {...item("lines")} icon={<MessagesSquare className="w-4 h-4" />} title="Other lines" hint={String(data.otherChats.length)}>
+                <ul className="divide-y divide-gray-100">
+                  {data.otherChats.map((o) => (
+                    <li key={o.id}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenChat(o.id)}
+                        className="w-full text-left flex items-center gap-2 py-2 hover:bg-gray-50 rounded-lg px-1 cursor-pointer"
+                      >
+                        <span className="text-[12px] font-semibold text-gray-700 shrink-0">{o.whatsappNumber.label}</span>
+                        <span className="bidi-line text-[12px] text-gray-500 truncate flex-1 min-w-0">{o.lastMessage || "No messages yet"}</span>
+                        {o.waitingMinutes !== null && (
+                          <span className={`text-[11px] font-semibold shrink-0 ${o.overSla ? "text-red-600" : "text-amber-600"}`}>
+                            waiting {o.waitingMinutes >= 1440 ? `${Math.floor(o.waitingMinutes / 1440)}d` : o.waitingMinutes >= 60 ? `${Math.floor(o.waitingMinutes / 60)}h` : `${o.waitingMinutes}m`}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-brand-fg font-semibold shrink-0">Open →</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </MenuItem>
             )}
-          />
-        </div>
+          </aside>
+        )}
       </div>
     </div>
   );

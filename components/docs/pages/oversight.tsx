@@ -24,7 +24,7 @@ const supervision: DocPage = {
       <Table
         head={["Card", "Shows"]}
         rows={[
-          ["Waiting", "Patients who need a reply and have no agent, or whose agent is offline: how many over 30 minutes, and the longest wait. In red, how many more nobody answered within 24 hours"],
+          ["Waiting", "Patients who need a reply and have no agent, or whose agent is offline: how many over 30 minutes, and the longest wait. In red, how many of them nobody answered within 24 hours"],
           ["Waiting for their agent", "Patients waiting in a chat an online agent has"],
           ["Not resolved", "Answered and quiet, but the chat is still open with an agent"],
           ["Browsing", "Patients who only tapped campaign buttons, and how many dropped halfway through a flow today"],
@@ -47,19 +47,24 @@ const supervision: DocPage = {
         can&apos;t hand over an admin&apos;s.
       </P>
       <H>The chat list and detail</H>
+      <Shot name="supervision-chat" alt="A chat open on Supervision with the Details menu beside it" />
       <Bullets
         items={[
-          <>Tabs: <Ui>Waiting</Ui>, <Ui>After 24h</Ui> (nobody answered in time, only a template can be sent), <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. One
-            row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
+          <>Tabs: <Ui>Waiting</Ui>, <Ui>After 24h</Ui> (only those in Waiting nobody answered within 24 hours: a template can be sent, or call them), <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. In{" "}
+            <Ui>Waiting</Ui> the newest is on top; in <Ui>With agents</Ui>, the longest wait. One row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
           <>Filters under the tabs narrow <Ui>Waiting</Ui> (asked for an agent, new, came back, how long they’ve waited, campaign, closing
             soon) and <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
           <><b>Give chats to an agent:</b> tick them (the box above the list ticks every chat shown), press <Ui>Assign</Ui> and choose who.
             They get an alert. A chat that went to someone else a moment earlier stays there, and you’re told. Agents can’t open the chats
             in Waiting, or <Ui>After 24h</Ui>, so anyone the app hasn’t given out is waiting for you.</>,
-          <>Click a row for the detail: <b>Patient journey</b> (the campaign, each button they tapped with its time, when they asked for an
-            agent, and who answered), latest messages, response timeline, flow progress, notes and history, with{" "}
-            <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,
-          <>To change the agent of the open chat or add a note, it must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,
+          <>Click a row to read the whole chat. Above it: the patient, the agent who has the chat, and <b>every agent who wrote in it</b> with
+            how many messages each sent, plus <Ui>Open in inbox</Ui> and <Ui>Reply</Ui>.</>,
+          <><Ui>Resolve</Ui> closes the chat you are looking at, on any line: use it when it was settled by phone. The chat leaves Waiting
+            and has no agent; it comes back if the patient writes again. Resolved by mistake? Press <Ui>Reopen</Ui> and choose an agent.</>,
+          <><Ui>Details</Ui> opens a menu beside the chat. Click a line to open it: <b>Patient journey</b> (the campaign, each button they
+            tapped with its time, when they asked for an agent, and who answered), <b>Response timeline</b>, <b>Flow progress</b>,{" "}
+            <b>Notes</b>, <b>History</b> and <b>Seen by</b>. The menu stays open when you go to another chat.</>,
+          <>To change the agent of the open chat or add a note, the chat must be on your active line. Otherwise the panel offers <Ui>Switch to &lt;line&gt;</Ui>.</>,
           <>Filters, the open chat and the selected agent are kept in the address, so you can bookmark or share a view.</>,
         ]}
       />

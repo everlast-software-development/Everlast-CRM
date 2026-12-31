@@ -11,10 +11,15 @@ import { useToast } from "@/components/ui/toast";
 // patient writing again reopens it by itself (modules/webhooks). Allowed for the chat's owner, anyone on an
 // unowned chat, and supervisors — the server checks the same
 // (assertMayChangeChat).
-export function ResolveButton({ conversationId, status, owner }: {
+export function ResolveButton({ conversationId, status, owner, numberId, onDone, square = false }: {
   conversationId: string;
   status: "OPEN" | "PENDING" | "RESOLVED";
   owner: { id: number } | null;
+  /** The chat's line, when it may not be the active one. */
+  numberId?: string;
+  onDone?: () => void;
+  /** Shaped like the buttons beside it on Supervision. */
+  square?: boolean;
 }) {
   const { can, me } = useCurrentUser();
   const toast = useToast();
@@ -26,8 +31,9 @@ export function ResolveButton({ conversationId, status, owner }: {
   const change = async () => {
     setBusy(true);
     try {
-      await apiChangeConversationStatus(conversationId, resolved ? "OPEN" : "RESOLVED");
+      await apiChangeConversationStatus(conversationId, resolved ? "OPEN" : "RESOLVED", numberId);
       toast.success(resolved ? "Chat reopened" : "Chat resolved. It reopens in Waiting if the patient writes again.");
+      onDone?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't change the chat");
     } finally {
@@ -47,7 +53,7 @@ export function ResolveButton({ conversationId, status, owner }: {
             ? "Open this chat again"
             : "Finished: the chat leaves your list and has no agent. If the patient writes again, it reopens in Waiting."
       }
-      className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold rounded-full px-3 py-1.5 border whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center gap-1.5 font-semibold ${square ? "text-[13px] rounded-xl" : "text-[12.5px] rounded-full"} px-3 py-1.5 border whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
         resolved ? "text-gray-600 bg-white border-gray-200 hover:bg-gray-50" : "text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
       }`}
     >

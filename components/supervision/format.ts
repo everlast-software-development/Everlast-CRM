@@ -86,6 +86,11 @@ export function personName(p: { name?: string | null; username: string } | null 
   return p.name || p.username;
 }
 
+/** Their name, or the first part of the email they sign in with: fits a chip. */
+export function shortName(p: { name?: string | null; username: string } | null | undefined): string {
+  return personName(p).split("@")[0];
+}
+
 export function initials(text: string | null | undefined): string {
   if (!text) return "?";
   const out = text
