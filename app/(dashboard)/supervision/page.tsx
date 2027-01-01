@@ -99,9 +99,9 @@ function SupervisionScreen() {
     const f = params.get("filter");
     return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "waiting";
   });
-  // The filters inside Waiting, After 24h and Browsing.
-  const [chatFilters, setChatFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, after_24h: NO_FILTERS, browsing: NO_FILTERS });
-  const filterPlace = filter === "waiting" || filter === "after_24h" || filter === "browsing" ? filter : null;
+  // The filters inside Waiting and Browsing.
+  const [chatFilters, setChatFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
+  const filterPlace = filter === "waiting" || filter === "browsing" ? filter : null;
   const activeFilters = filterPlace ? chatFilters[filterPlace] : NO_FILTERS;
   const filtered = Object.keys(activeFilters).length > 0;
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
@@ -331,7 +331,7 @@ function SupervisionScreen() {
   // An agent's card opens their chats; the other tabs hold nobody's.
   const pickAgent = (a: AgentFilter) => {
     setAgentFilter(a);
-    if (a !== null && (filter === "waiting" || filter === "after_24h" || filter === "browsing" || filter === "resolved")) setFilter("with_agents");
+    if (a !== null && (filter === "waiting" || filter === "browsing" || filter === "resolved")) setFilter("with_agents");
   };
   const refreshNow = () => setRefreshKey((k) => k + 1);
 

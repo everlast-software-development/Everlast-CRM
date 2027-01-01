@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { ChatFilterOptions, ChatFilters, FilterPlace } from "@/types";
 
-// The filters inside Waiting, After 24h and Browsing, in the inbox and on the Supervision
+// The filters inside Waiting and Browsing, in the inbox and on the Supervision
 // page. Filtered on the server (utils/chatPlaces.js), so nothing is missed on
 // a later page.
 
@@ -97,10 +97,8 @@ export function ChatFilterBar({ place, filters, onChange, options, showHalfway =
     <div className="flex flex-wrap items-center gap-1.5">
       {place !== "browsing" ? (
         <>
-          <Pick label={place === "waiting" ? "Everyone waiting" : "Everyone after 24h"} value={filters.reason} options={REASONS} onChange={(v) => set({ reason: v as ChatFilters["reason"] })} />
-          {place === "waiting" && (
-            <Pick label="Any wait" value={filters.wait} options={WAITS} onChange={(v) => set({ wait: v as ChatFilters["wait"] })} />
-          )}
+          <Pick label="Everyone waiting" value={filters.reason} options={REASONS} onChange={(v) => set({ reason: v as ChatFilters["reason"] })} />
+          <Pick label="Any wait" value={filters.wait} options={WAITS} onChange={(v) => set({ wait: v as ChatFilters["wait"] })} />
         </>
       ) : (
         <>
@@ -113,7 +111,7 @@ export function ChatFilterBar({ place, filters, onChange, options, showHalfway =
       {(campaigns.length > 0 || filters.campaignId) && (
         <Pick label="Any campaign" value={filters.campaignId} options={campaigns} onChange={(v) => set({ campaignId: v })} />
       )}
-      {place === "after_24h" ? null : place === "waiting" ? (
+      {place === "waiting" ? (
         <Toggle label="Closing soon" title="The 24-hour reply window closes in the next 4 hours" on={filters.closing === "1"} onChange={(on) => set({ closing: on ? "1" : undefined })} />
       ) : (
         <Toggle label="Can write now" title="Still inside the 24-hour window: no template needed" on={filters.canWrite === "1"} onChange={(on) => set({ canWrite: on ? "1" : undefined })} />

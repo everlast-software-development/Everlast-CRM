@@ -74,7 +74,7 @@ export function ChatRow({ chat: c, view, isOpen, meId, now, selected, onSelect }
   const lastBy = c.lastSenderType === "BOT" ? "⚡ " : c.lastSenderType === "AGENT" ? (c.assignedAgent && !mine ? "Team: " : "You: ") : "";
   const tapped = browsing ? c.lastTap ?? null : view === "mine" ? tapSinceReply(c) : null;
   const time = browsing ? c.lastTapAt ?? c.browsingAt ?? c.lastMessageAt : c.lastMessageAt;
-  const needsPerson = view === "waiting" || view === "after_24h";
+  const needsPerson = view === "waiting";
   const inWaiting = needsPerson || locked;
   const reason = inWaiting ? waitingReason(c) : null;
 

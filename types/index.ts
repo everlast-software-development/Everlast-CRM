@@ -769,12 +769,12 @@ export interface ConfiguredNumbersResponse {
  * (utils/chatPlaces.js), shared with the Supervision page. "all" is what search
  * looks through.
  */
-export type ConversationView = "waiting" | "after_24h" | "mine" | "browsing" | "follow_ups" | "all";
+export type ConversationView = "waiting" | "mine" | "browsing" | "follow_ups" | "all";
 
 /** The tabs that have filters of their own. */
-export type FilterPlace = "waiting" | "after_24h" | "browsing";
+export type FilterPlace = "waiting" | "browsing";
 
-/** The filters inside Waiting, After 24h and Browsing (same names as the API's query). */
+/** The filters inside Waiting and Browsing (same names as the API's query). */
 export interface ChatFilters {
   /** Waiting: asked for an agent, new, back after resolved, or their agent is offline. */
   reason?: "asked" | "new" | "back" | "away";
@@ -803,8 +803,6 @@ export interface ConversationCounts {
   all: number;
   /** Patients who need a person and have no agent, or whose agent is offline. */
   waiting: number;
-  /** The same, but they last wrote over 24 hours ago: only a template can be sent. */
-  after_24h: number;
   mine: number;
   /** Of mine, those where the patient is waiting for my reply. */
   mine_needs_reply: number;
@@ -1305,7 +1303,7 @@ export interface SupervisionFlowState {
 
 // The page's tabs: the same places, by the same rules, as the inbox
 // (the API's utils/chatPlaces.js).
-export type SupervisionFilter = "waiting" | "after_24h" | "with_agents" | "browsing" | "follow_up" | "resolved" | "all";
+export type SupervisionFilter = "waiting" | "with_agents" | "browsing" | "follow_up" | "resolved" | "all";
 
 // The same patient's chat on another line (the list shows one row per patient).
 export interface SupervisionOtherChat {

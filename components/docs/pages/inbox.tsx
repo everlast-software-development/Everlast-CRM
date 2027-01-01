@@ -39,19 +39,11 @@ const inbox: DocPage = {
             rows={[
               [<Ui key="t">Waiting</Ui>, t(
                 `Patients who need a reply and have no agent, or whose agent is offline${ctx.can("team:supervise") ? "" : ", and who last wrote less than 24 hours ago"}. The newest is first. ${ctx.can("team:supervise")
-                  ? "The ones past 24 hours are here too, marked Window closed. Agents see this list without those, and can't open the chats: assign them on Supervision."
+                  ? "The ones past 24 hours are here too, marked Window closed: send a template, or call them and press Resolve. Agents see this list without those, and can't open the chats: assign them on Supervision."
                   : "You can see who they are, but the chats open only for the agent they are given to."}`,
                 `مرضى ينتظرون الرد وليس لهم موظف، أو موظفهم غير متصل${ctx.can("team:supervise") ? "" : "، وآخر رسالة منهم قبل أقل من 24 ساعة"}. الأحدث أولاً. ${ctx.can("team:supervise")
-                  ? "ومن مرّت عليهم 24 ساعة يظهرون هنا أيضاً بعلامة Window closed. يرى الموظفون القائمة من دونهم ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
+                  ? "ومن مرّت عليهم 24 ساعة يظهرون هنا أيضاً بعلامة Window closed: أرسل قالباً، أو اتصل بهم ثم اضغط Resolve. يرى الموظفون القائمة من دونهم ولا يستطيعون فتح محادثاتها: أسندها من صفحة Supervision."
                   : "يمكنك رؤية من هم، لكن المحادثة تُفتح فقط للموظف الذي تُسند إليه."}`,
-              )],
-              [<Ui key="t">After 24h</Ui>, t(
-                `The same patients, once 24 hours have passed since their last message. WhatsApp then allows only a template. ${ctx.can("team:supervise")
-                  ? "Nobody gets these automatically: send a template, assign them, or resolve them."
-                  : "A supervisor takes care of them."}`,
-                `نفس المرضى بعد مرور 24 ساعة على آخر رسالة منهم. عندها يسمح WhatsApp بإرسال قالب فقط. ${ctx.can("team:supervise")
-                  ? "لا تُسند تلقائياً لأحد: أرسل قالباً، أو أسندها، أو أنهها."
-                  : "يتولى المشرف أمرهم."}`,
               )],
               ...(ctx.role === "ADMIN"
                 ? []

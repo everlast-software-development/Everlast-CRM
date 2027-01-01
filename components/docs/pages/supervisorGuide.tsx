@@ -63,8 +63,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 33.6, y: 65.8, lx: 50, ly: 74,
     label: { en: "Chat lists", ar: "قوائم المحادثات" },
     more: {
-      en: "Waiting, After 24h (only those nobody answered within 24 hours; they are in Waiting too), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. In Waiting the newest is on top. The filters under the tabs narrow a list: in Waiting, who asked for an agent or how long they've waited; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
-      ar: "Waiting، وAfter 24h (فقط من لم يرد عليهم أحد خلال 24 ساعة، وهم في Waiting أيضاً)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. في Waiting الأحدث في الأعلى. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو مدة انتظاره، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
+      en: "Waiting (those past 24 hours are marked Window closed), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. In Waiting the newest is on top. The filters under the tabs narrow a list: in Waiting, who asked for an agent or how long they've waited; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
+      ar: "Waiting (من مرّت عليهم 24 ساعة بعلامة Window closed)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. في Waiting الأحدث في الأعلى. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو مدة انتظاره، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
     },
   },
   {
@@ -364,8 +364,8 @@ const TEXT = {
     ar: "المريض الذي يحتاج إلى موظف يُسند إلى موظف واحد متصل: من لديه أقل عدد من المرضى المنتظرين. إذا لم يرد خلال 15 دقيقة، أو أصبح غير متصل، ينتقل المريض إلى موظف آخر. ومن يرد تبقى المحادثة معه حتى ينهيها. لا تُسند إليك أي محادثة تلقائياً.",
   },
   watch: {
-    en: "Watch two things. Waiting should stay short: patients stay there when no agent is online. The app doesn't give out the ones marked Window closed (also under After 24h). Those need you: send a template, assign them, or call them and press Resolve. And To resolve on each card shows who forgets to resolve finished chats.",
-    ar: "راقب أمرين. أن تبقى قائمة Waiting قصيرة: يبقى المرضى فيها عندما لا يوجد موظف متصل. ومن عليهم علامة Window closed (تجدهم أيضاً في After 24h) لا يوزعهم التطبيق. هؤلاء يحتاجون إليك: أرسل قالباً، أو أسندهم، أو اتصل بهم ثم اضغط Resolve. ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
+    en: "Watch two things. Waiting should stay short: patients stay there when no agent is online. The app doesn't give out the ones marked Window closed. Those need you: send a template, assign them, or call them and press Resolve. And To resolve on each card shows who forgets to resolve finished chats.",
+    ar: "راقب أمرين. أن تبقى قائمة Waiting قصيرة: يبقى المرضى فيها عندما لا يوجد موظف متصل. ومن عليهم علامة Window closed لا يوزعهم التطبيق. هؤلاء يحتاجون إليك: أرسل قالباً، أو أسندهم، أو اتصل بهم ثم اضغط Resolve. ورقم To resolve في كل بطاقة يوضح من ينسى إنهاء المحادثات المنتهية.",
   },
   assign: { en: "Giving chats to an agent yourself", ar: "إسناد المحادثات إلى موظف بنفسك" },
   assignSteps: [

@@ -14,8 +14,8 @@ const INBOX_NOTES: Note[] = [
     x: 20.6, y: 23.9, lx: 30, ly: 3.2,
     label: { en: "The lists", ar: "القوائم" },
     more: {
-      en: "My chats: the patients given to you. Waiting: patients with no agent yet; you can see them but not open them. After 24h: patients nobody answered in time; a supervisor takes care of them. Browsing: patients who only tapped buttons. Follow-ups: the ones you set a date for. All: every chat on this line.",
-      ar: "My chats: المرضى الذين أُسندوا إليك. Waiting: مرضى ليس لهم موظف بعد؛ تراهم ولا تستطيع فتح محادثاتهم. After 24h: مرضى لم يرد عليهم أحد في الوقت المناسب؛ يتولى المشرف أمرهم. Browsing: مرضى ضغطوا على الأزرار فقط. Follow-ups: من حددت لهم موعد متابعة. All: كل محادثات هذا الرقم.",
+      en: "My chats: the patients given to you. Waiting: patients with no agent yet; you can see them but not open them. After 24 hours without an answer they leave this list and a supervisor takes care of them. Browsing: patients who only tapped buttons. Follow-ups: the ones you set a date for. All: every chat on this line.",
+      ar: "My chats: المرضى الذين أُسندوا إليك. Waiting: مرضى ليس لهم موظف بعد؛ تراهم ولا تستطيع فتح محادثاتهم. بعد 24 ساعة دون رد يخرجون من هذه القائمة ويتولى المشرف أمرهم. Browsing: مرضى ضغطوا على الأزرار فقط. Follow-ups: من حددت لهم موعد متابعة. All: كل محادثات هذا الرقم.",
     },
   },
   {
