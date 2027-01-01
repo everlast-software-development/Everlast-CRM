@@ -63,8 +63,8 @@ const SUPERVISION_NOTES: Note[] = [
     x: 33.6, y: 65.8, lx: 50, ly: 74,
     label: { en: "Chat lists", ar: "قوائم المحادثات" },
     more: {
-      en: "Waiting (those past 24 hours are marked Window closed), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. In Waiting the newest is on top. The filters under the tabs narrow a list: in Waiting, who asked for an agent or how long they've waited; in Browsing, what interested them and who dropped halfway. Click a chat to see it on the right.",
-      ar: "Waiting (من مرّت عليهم 24 ساعة بعلامة Window closed)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. في Waiting الأحدث في الأعلى. الفلاتر تحت التبويبات تضيّق القائمة: في Waiting من طلب موظفاً أو مدة انتظاره، وفي Browsing ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
+      en: "Waiting (those past 24 hours are marked Window closed), With agents, Browsing (only tapped buttons), Follow-ups, Resolved and All. In Waiting the newest is on top. In Browsing, the filters under the tabs narrow the list: what interested them and who dropped halfway. Click a chat to see it on the right.",
+      ar: "Waiting (من مرّت عليهم 24 ساعة بعلامة Window closed)، وWith agents (مع الموظفين)، وBrowsing (ضغطوا على الأزرار فقط)، وFollow-ups، وResolved، وAll. في Waiting الأحدث في الأعلى. في Browsing، الفلاتر تحت التبويبات تضيّق القائمة: ما يهمهم ومن توقف في المنتصف. اضغط على محادثة لعرضها على اليمين.",
     },
   },
   {

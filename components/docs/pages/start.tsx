@@ -158,7 +158,7 @@ const navigation: DocPage = {
           <H>Alerts</H>
           <P>
             Important events pop up as cards in the bottom-right corner, with a soft chime: a chat given to you, a patient asking for a
-            person, or a follow-up that&apos;s due. They stay until you dismiss them.
+            person, or a follow-up that&apos;s due. They go away by themselves after about 10 seconds; the patient stays in the inbox.
             Click <Ui>Enable desktop alerts</Ui> on a card to get them even when the tab is in the background. See{" "}
             <DocLink to="alerts">Hand-off alerts</DocLink>.
           </P>

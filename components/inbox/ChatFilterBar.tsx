@@ -4,22 +4,10 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { ChatFilterOptions, ChatFilters, FilterPlace } from "@/types";
 
-// The filters inside Waiting and Browsing, in the inbox and on the Supervision
+// The filters inside Browsing, in the inbox and on the Supervision
 // page. Filtered on the server (utils/chatPlaces.js), so nothing is missed on
 // a later page.
 
-const REASONS = [
-  ["asked", "Asked for an agent"],
-  ["new", "New, never answered"],
-  ["back", "Came back after resolved"],
-  ["away", "Their agent is offline"],
-] as const;
-const WAITS = [
-  ["lt15", "Under 15 min"],
-  ["15to30", "15 to 30 min"],
-  ["gt30", "Over 30 min"],
-  ["gt1d", "Over a day"],
-] as const;
 const ACTIVE = [
   ["1", "Last 24 hours"],
   ["3", "Last 3 days"],
@@ -78,8 +66,7 @@ function Toggle({ label, title, on, onChange }: { label: string; title: string; 
   );
 }
 
-export function ChatFilterBar({ place, filters, onChange, options, showHalfway = false }: {
-  place: FilterPlace;
+export function ChatFilterBar({ filters, onChange, options, showHalfway = false }: {
   filters: ChatFilters;
   onChange: (filters: ChatFilters) => void;
   options: ChatFilterOptions;
@@ -95,28 +82,15 @@ export function ChatFilterBar({ place, filters, onChange, options, showHalfway =
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {place !== "browsing" ? (
-        <>
-          <Pick label="Everyone waiting" value={filters.reason} options={REASONS} onChange={(v) => set({ reason: v as ChatFilters["reason"] })} />
-          <Pick label="Any wait" value={filters.wait} options={WAITS} onChange={(v) => set({ wait: v as ChatFilters["wait"] })} />
-        </>
-      ) : (
-        <>
-          {(interests.length > 0 || filters.interest) && (
-            <Pick label="Any interest" value={filters.interest} options={interests} onChange={(v) => set({ interest: v })} />
-          )}
-          <Pick label="Active any time" value={filters.active} options={ACTIVE} onChange={(v) => set({ active: v as ChatFilters["active"] })} />
-        </>
+      {(interests.length > 0 || filters.interest) && (
+        <Pick label="Any interest" value={filters.interest} options={interests} onChange={(v) => set({ interest: v })} />
       )}
+      <Pick label="Active any time" value={filters.active} options={ACTIVE} onChange={(v) => set({ active: v as ChatFilters["active"] })} />
       {(campaigns.length > 0 || filters.campaignId) && (
         <Pick label="Any campaign" value={filters.campaignId} options={campaigns} onChange={(v) => set({ campaignId: v })} />
       )}
-      {place === "waiting" ? (
-        <Toggle label="Closing soon" title="The 24-hour reply window closes in the next 4 hours" on={filters.closing === "1"} onChange={(on) => set({ closing: on ? "1" : undefined })} />
-      ) : (
-        <Toggle label="Can write now" title="Still inside the 24-hour window: no template needed" on={filters.canWrite === "1"} onChange={(on) => set({ canWrite: on ? "1" : undefined })} />
-      )}
-      {place === "browsing" && showHalfway && (
+      <Toggle label="Can write now" title="Still inside the 24-hour window: no template needed" on={filters.canWrite === "1"} onChange={(on) => set({ canWrite: on ? "1" : undefined })} />
+      {showHalfway && (
         <Toggle label="Dropped halfway" title="Stopped in the middle of a flow" on={filters.halfway === "1"} onChange={(on) => set({ halfway: on ? "1" : undefined })} />
       )}
       {Object.keys(filters).length > 0 && (

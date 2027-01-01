@@ -72,12 +72,10 @@ const inbox: DocPage = {
           />
           <P>
             {t(
-              <>Filters sit under the tabs. In <Ui>Waiting</Ui>: why they’re waiting (asked for an agent, new, came back), how long, which
-                campaign, and <Ui>Closing soon</Ui> for chats whose 24 hours are almost over. In <Ui>Browsing</Ui>: interest, last tap,
+              <><Ui>Browsing</Ui> has filters under the tabs: interest, last tap,
                 campaign, and <Ui>Can write now</Ui>. The search box looks through every chat on the line, whatever tab it’s in, resolved
                 ones too.</>,
-              <>الفلاتر تحت التبويبات. في <Ui>Waiting</Ui>: سبب الانتظار (طلب موظفاً، جديد، عاد من جديد)، ومدة الانتظار، والحملة، و{" "}
-                <Ui>Closing soon</Ui> للمحادثات التي أوشكت مهلة الـ 24 ساعة فيها على الانتهاء. وفي <Ui>Browsing</Ui>: الاهتمام، وآخر ضغطة،
+              <>في <Ui>Browsing</Ui> فلاتر تحت التبويبات: الاهتمام، وآخر ضغطة،
                 والحملة، و <Ui>Can write now</Ui>. خانة البحث تبحث في كل محادثات الرقم في أي تبويب، وحتى المنتهية منها.</>,
             )}
           </P>
@@ -897,11 +895,11 @@ const alerts: DocPage = {
           <Lead>
             {t(
               <>When a chat is given to you, a patient asks for a person, or a follow-up is due, a card appears in the bottom-right corner with a chime. Up to
-                three are shown at a time (one inside a chat). A patient who asked for an agent keeps their card until someone replies or resolves the chat, so you
-                also see it if you log in later. Closing it with X hides it until the page reloads.</>,
+                three are shown at a time (one inside a chat). Cards go away by themselves after about 10 seconds; keep the mouse on one to hold it. The patient stays in the inbox, and one who asked
+                for an agent shows again when you log in or reload, until someone replies or resolves the chat.</>,
               <>عندما تُسند إليك محادثة، أو يطلب مريض موظفاً، أو يحين موعد متابعة، تظهر بطاقة في الزاوية السفلية اليمنى مع صوت تنبيه. تظهر حتى
-                ثلاث بطاقات معاً (واحدة داخل المحادثة). بطاقة المريض الذي طلب موظفاً تبقى حتى يرد عليه أحد أو تُغلق المحادثة، فتراها حتى لو سجلت الدخول لاحقاً.
-                زر X يخفيها حتى إعادة تحميل الصفحة.</>,
+                ثلاث بطاقات معاً (واحدة داخل المحادثة). تختفي البطاقات وحدها بعد حوالي 10 ثوانٍ، وتبقى ما دام المؤشر فوقها. يبقى المريض في صندوق المحادثات،
+                ومن طلب موظفاً تظهر بطاقته مرة أخرى عند تسجيل الدخول أو إعادة تحميل الصفحة، حتى يرد عليه أحد أو تُنهى المحادثة.</>,
             )}
           </Lead>
           <Table

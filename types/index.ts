@@ -771,16 +771,11 @@ export interface ConfiguredNumbersResponse {
  */
 export type ConversationView = "waiting" | "mine" | "browsing" | "follow_ups" | "all";
 
-/** The tabs that have filters of their own. */
-export type FilterPlace = "waiting" | "browsing";
+/** The tab that has filters of its own. */
+export type FilterPlace = "browsing";
 
-/** The filters inside Waiting and Browsing (same names as the API's query). */
+/** The filters inside Browsing (same names as the API's query). */
 export interface ChatFilters {
-  /** Waiting: asked for an agent, new, back after resolved, or their agent is offline. */
-  reason?: "asked" | "new" | "back" | "away";
-  wait?: "lt15" | "15to30" | "gt30" | "gt1d";
-  /** Waiting: the 24-hour reply window closes in the next hours. */
-  closing?: "1";
   campaignId?: string;
   /** Browsing: what they looked at. */
   interest?: string;

@@ -16,7 +16,7 @@ import { homePathFor } from "@/lib/permissions";
 import { ConversationsContext } from "@/components/ConversationsContext";
 import { ChatFilterBar, useChatFilterOptions } from "@/components/inbox/ChatFilterBar";
 import { ChatRow } from "@/components/inbox/ChatRow";
-import type { ChatFilters, Conversation, ConversationCounts, ConversationView, FilterPlace } from "@/types";
+import type { ChatFilters, Conversation, ConversationCounts, ConversationView } from "@/types";
 import { isWindowClosed } from "@/lib/messagingWindow";
 import type { InboxConversation } from "@/lib/chatOutcome";
 
@@ -170,7 +170,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
   // Agents start with their own chats, supervisors with whoever is waiting.
   const [picked, setView] = useState<ConversationView | null>(null);
   const view: ConversationView = picked ?? (supervises ? "waiting" : "mine");
-  const [filters, setFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
+  const [filters, setFilters] = useState<ChatFilters>(NO_FILTERS);
   const [search, setSearch] = useState("");
   // My chats: the ones ticked to resolve.
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
@@ -179,8 +179,8 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
 
   const activeId = pathname.startsWith("/chats/") ? pathname.split("/chats/")[1] : null;
   const searching = search.trim() !== "";
-  const filterPlace = !searching && (view === "waiting" || view === "browsing") ? view : null;
-  const viewFilters = filterPlace ? filters[filterPlace] : NO_FILTERS;
+  const filterPlace = !searching && view === "browsing" ? view : null;
+  const viewFilters = filterPlace ? filters : NO_FILTERS;
   const { conversations: listed, openChat, openChatMissing, loading, loadingMore, hasMore, loadMore, refresh, markRead } =
     useConversations({ view, filters: viewFilters, search, openId: activeId });
   const counts = useConversationCounts();
@@ -451,10 +451,9 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
           {filterPlace && (
             <div className="px-4 pb-3">
               <ChatFilterBar
-                place={filterPlace}
                 filters={viewFilters}
                 options={filterOptions}
-                onChange={(next) => setFilters((f) => ({ ...f, [filterPlace]: next }))}
+                onChange={setFilters}
               />
             </div>
           )}
@@ -503,7 +502,7 @@ export default function ChatsLayout({ children }: { children: ReactNode }) {
               <div className="flex flex-col items-center gap-3 px-8 py-12 text-center text-[13px] text-gray-500">
                 <p>{emptyText(searching ? "all" : view, searching, Object.keys(viewFilters).length > 0)}</p>
                 {filterPlace && Object.keys(viewFilters).length > 0 ? (
-                  <button type="button" onClick={() => setFilters((f) => ({ ...f, [filterPlace]: NO_FILTERS }))} className="font-semibold text-brand-fg hover:underline cursor-pointer">
+                  <button type="button" onClick={() => setFilters(NO_FILTERS)} className="font-semibold text-brand-fg hover:underline cursor-pointer">
                     Clear the filters
                   </button>
                 ) : view === "waiting" && !searching && !!counts?.browsing ? (

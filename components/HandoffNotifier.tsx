@@ -10,15 +10,15 @@
 //     agent responsible for it.
 // The server sends each one to the right people only, on every line they use:
 // nothing here filters. Shown as:
-//   - an alert card that stays until dismissed (a waiting customer shouldn't
-//     vanish after five seconds like a toast),
+//   - a card in the bottom-right corner that goes away by itself (HIDE_MS). The
+//     patient is still in Waiting, or the agent's My chats; time with the CRM in
+//     a background tab or the mouse on the cards doesn't count,
 //   - a short chime,
 //   - a desktop notification when allowed, for when the CRM is in a background tab.
 // Opening one switches to its line first when needed.
 //
 // A patient asking for a person is kept by the server until someone answers
-// them, so the card is there on the next login too (and it returns after a
-// reload). Opening the chat removes the card for that person only; a reply, or
+// them, so the card shows again on the next login or reload. Opening the chat removes the card for that person only; a reply, or
 // resolving the chat, removes it for everyone.
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -34,9 +34,11 @@ import type { AssignedToYouEvent, FollowUpDueEvent, HandoffAlert } from "@/types
 type Handoff = HandoffAlert;
 
 // Cards on screen at once; the rest are counted underneath. Inside a chat, one,
-// placed above the message box: the cards last, so they mustn't cover Send.
+// placed above the message box, so it doesn't cover Send.
 const MAX_CARDS = 3;
 const MAX_CARDS_IN_CHAT = 1;
+// How long the cards stay, counted from the last change to them.
+const HIDE_MS = 10 * 1000;
 // How often answered patients' cards are cleared and missed ones picked up.
 const SYNC_MS = 60 * 1000;
 
@@ -133,7 +135,7 @@ export default function HandoffNotifier() {
   // Only worth naming the line when there is more than one.
   const multiLine = numbers.length > 1;
 
-  // Requests already announced, and those closed with X (until a reload).
+  // Requests already announced, and those closed with X or gone by themselves (until a reload).
   const announced = useRef(new Set<string>());
   const closed = useRef(new Set<string>());
   // Chats just announced as given to them: their request card needs no second chime.
@@ -147,6 +149,25 @@ export default function HandoffNotifier() {
   const push = useCallback((a: Alert) => {
     setAlerts((list) => [a, ...list.filter((x) => x.key !== a.key)]);
   }, []);
+
+  // The cards go away by themselves, all together: one by one, a morning's worth
+  // would take minutes. Not while someone is reading them, or isn't there to.
+  const [hovered, setHovered] = useState(false);
+  const [pageVisible, setPageVisible] = useState(() => typeof document === "undefined" || !document.hidden);
+  useEffect(() => {
+    const onChange = () => setPageVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, []);
+  useEffect(() => {
+    if (alerts.length === 0 || hovered || !pageVisible) return;
+    const t = setTimeout(() => {
+      // So the next sync doesn't bring the same request back.
+      for (const a of alerts) if (a.kind === "handoff") closed.current.add(requestKey(a.h));
+      setAlerts([]);
+    }, HIDE_MS);
+    return () => clearTimeout(t);
+  }, [alerts, hovered, pageVisible]);
 
   // Switches to the alert's line first when it isn't the one on screen.
   const goTo = useCallback((numberId: number, path: string) => {
@@ -315,7 +336,6 @@ export default function HandoffNotifier() {
     };
   }, [me, push, openHandoff, openFollowUp, openAssigned, lineLabel, multiLine]);
 
-  if (alerts.length === 0) return null;
   const maxCards = openChatId ? MAX_CARDS_IN_CHAT : MAX_CARDS;
 
   const enableDesktop = permission === "default" && (
@@ -328,8 +348,13 @@ export default function HandoffNotifier() {
     </button>
   );
 
+  // Stays in the page when empty, so the mouse leaving it is always noticed.
   return (
-    <div className={`fixed ${openChatId ? "bottom-32" : "bottom-4"} right-4 z-[9998] w-[340px] max-w-[calc(100vw-2rem)] space-y-2`}>
+    <div
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      className={`fixed ${openChatId ? "bottom-32" : "bottom-4"} right-4 z-[9998] w-[340px] max-w-[calc(100vw-2rem)] space-y-2`}
+    >
       {alerts.slice(0, maxCards).map((a) => {
         if (a.kind === "handoff") {
           const h = a.h;

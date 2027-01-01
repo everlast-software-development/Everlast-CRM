@@ -52,8 +52,7 @@ const supervision: DocPage = {
         items={[
           <>Tabs: <Ui>Waiting</Ui> (those past 24 hours are marked Window closed: send a template, or call them and press Resolve), <Ui>With agents</Ui>, <Ui>Browsing</Ui>, <Ui>Follow-ups</Ui>, <Ui>Resolved</Ui>, <Ui>All</Ui>. In{" "}
             <Ui>Waiting</Ui> the newest is on top; in <Ui>With agents</Ui>, the longest wait. One row per patient, with “Also on &lt;line&gt;” when they wrote to several lines.</>,
-          <>Filters under the tabs narrow <Ui>Waiting</Ui> (asked for an agent, new, came back, how long they’ve waited, campaign, closing
-            soon) and <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
+          <>Filters under the tabs narrow <Ui>Browsing</Ui> (interest, last tap, campaign, can write now, dropped halfway).</>,
           <><b>Give chats to an agent:</b> tick them (the box above the list ticks every chat shown), press <Ui>Assign</Ui> and choose who.
             They get an alert. A chat that went to someone else a moment earlier stays there, and you’re told. Agents can’t open the chats
             in Waiting, so anyone the app hasn’t given out is waiting for you.</>,

@@ -99,10 +99,10 @@ function SupervisionScreen() {
     const f = params.get("filter");
     return FILTER_TABS.some((t) => t.value === f) ? (f as SupervisionFilter) : "waiting";
   });
-  // The filters inside Waiting and Browsing.
-  const [chatFilters, setChatFilters] = useState<Record<FilterPlace, ChatFilters>>({ waiting: NO_FILTERS, browsing: NO_FILTERS });
-  const filterPlace = filter === "waiting" || filter === "browsing" ? filter : null;
-  const activeFilters = filterPlace ? chatFilters[filterPlace] : NO_FILTERS;
+  // The filters inside Browsing.
+  const [chatFilters, setChatFilters] = useState<ChatFilters>(NO_FILTERS);
+  const filterPlace = filter === "browsing" ? filter : null;
+  const activeFilters = filterPlace ? chatFilters : NO_FILTERS;
   const filtered = Object.keys(activeFilters).length > 0;
   const [agentFilter, setAgentFilter] = useState<AgentFilter>(() => parseAgent(params.get("agent")));
   const [numberId, setNumberId] = useState<number | undefined>(() => parsePositiveInt(params.get("number")) ?? undefined);
@@ -472,11 +472,10 @@ function SupervisionScreen() {
                 onAssign={can("conversation:assign") ? () => setAssigning(true) : undefined}
                 filterBar={filterPlace && (
                   <ChatFilterBar
-                    place={filterPlace}
                     filters={activeFilters}
                     options={filterOptions}
                     showHalfway
-                    onChange={(next) => setChatFilters((f) => ({ ...f, [filterPlace]: next }))}
+                    onChange={setChatFilters}
                   />
                 )}
               />
